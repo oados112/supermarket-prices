@@ -1,5 +1,8 @@
 name: עדכון מחירים
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * 4"  # חמישי, UTC: 07:23 בשעון חורף, 08:23 בשעון קיץ
 permissions:
   contents: write
 concurrency:
