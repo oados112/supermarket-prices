@@ -1,0 +1,6 @@
+@echo off
+REM Weekly run: fetch prices and promos, then open the page
+chcp 65001 >nul
+cd /d "%~dp0"
+python fetch_prices.py >> run_log.txt 2>&1
+if exist out\prices.html start "" out\prices.html
