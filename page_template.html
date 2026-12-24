@@ -28,9 +28,10 @@ nav a[aria-current]{border-color:var(--sig);color:var(--sig)}
 main{padding:20px 0 60px}
 .grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
 @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
-input[type=search],input[type=number],select{font:inherit;font-size:16px;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);width:100%}
+input[type=search],input[type=password],input[type=number],select{font:inherit;font-size:16px;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);width:100%}
 input:focus-visible,button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
 button{font:inherit;font-weight:600;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px;padding:0 14px}
+.sync{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}.sync p{margin:0 0 8px}.sync summary{cursor:pointer;font-weight:600;padding:8px 0}
 button.pri{background:var(--sig);border-color:var(--sig);color:#fff}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .muted{color:var(--mute);font-size:14px}
@@ -132,7 +133,15 @@ button.pri{background:var(--sig);border-color:var(--sig);color:#fff}
         <p class="muted" id="vnote"></p>
         <div class="bars" id="bars"></div>
         <p class="muted" id="missing"></p>
-        <div class="row" style="margin-top:10px"><button id="clear">ריקון הסל</button></div>
+      </div>
+      <div class="row" style="margin-top:10px"><button id="clear" hidden>רוקן סל</button></div>
+      <div class="sync">
+        <p class="muted" id="syncmsg" role="status"></p>
+        <div class="row" id="syncon" hidden><button id="syncnow">סנכרון עכשיו</button><button id="syncoff">ניתוק המכשיר הזה</button></div>
+        <details id="syncset"><summary>שמירת הסל ב-GitHub</summary>
+          <p class="muted">פעם אחת בכל מכשיר: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">יוצרים קוד גישה ב-GitHub</a>, רק למאגר supermarket-basket ורק עם הרשאת Contents: Read and write, ומדביקים אותו כאן. הקוד נשמר בדפדפן הזה בלבד.</p>
+          <form id="syncform" class="row"><input type="password" id="synctok" placeholder="github_pat_…" aria-label="קוד גישה" autocomplete="off" dir="ltr" style="flex:1 1 180px"><button class="pri">חיבור</button></form>
+        </details>
       </div>
     </aside>
   </div>
@@ -249,7 +258,6 @@ function load(data) {
   ST = D.stores.filter(s => s.ok);
   for (const r of D.products) P.set(r[0], { code:r[0], name:r[1], mfr:r[2], qty:r[3], unit:r[4], w:r[5], it:r[6], prices:r[7], cat:r[8], size:r[9], yl:isYellow(r), key:norm(r[1] + ' ' + r[2]) });
   for (const s of ST) { const m = new Map(); for (const p of (D.promos[s.key] || [])) for (const c of p.i) { if (!m.has(c)) m.set(c, []); m.get(c).push(p); } PI[s.key] = m; }
-  for (const c of Object.keys(basket)) if (!P.has(c)) delete basket[c];
   const fmt = ts => ts ? `${ts.slice(6,8)}/${ts.slice(4,6)}` : '';
   $('chips').innerHTML = D.stores.map(s => s.ok
     ? `<span class="chip">${esc(s.name)} · ${esc(s.items)} מוצרים · ${esc(s.promos)} מבצעים · קובץ מ-${esc(fmt(s.files?.PriceFull?.ts))}</span>`
@@ -381,11 +389,14 @@ function pickStore(k) {
 }
 
 function renderBasket() {
-  const codes = Object.keys(basket);
-  $('bempty').hidden = codes.length > 0; $('bsum').hidden = !codes.length;
+  const all = Object.keys(basket), codes = all.filter(c => P.has(c));  // מוצר שאין היום באף סניף נשאר בסל, בלי מחיר
+  $('clear').hidden = !all.length;
+  $('bempty').hidden = all.length > 0; $('bsum').hidden = !codes.length;
   $('blist').innerHTML = codes.map(c => { const p = P.get(c); return `<div class="bitem">
     ${pic(c)}<div><div class="nm">${esc(p.name)}</div><div class="muted">${esc(p.code)}${p.w ? ' · כמות בק"ג' : ''}</div></div>
-    <div class="qty"><button data-dec="${esc(c)}" aria-label="פחות">−</button><input type="number" min="0" step="${p.w ? '0.1' : '1'}" value="${esc(basket[c])}" data-q="${esc(c)}" id="bq-${esc(c)}" aria-label="כמות"><button data-inc="${esc(c)}" aria-label="יותר">+</button></div></div>`; }).join('');
+    <div class="qty"><button data-dec="${esc(c)}" aria-label="פחות">−</button><input type="number" min="0" step="${p.w ? '0.1' : '1'}" value="${esc(basket[c])}" data-q="${esc(c)}" id="bq-${esc(c)}" aria-label="כמות"><button data-inc="${esc(c)}" aria-label="יותר">+</button></div></div>`; }).join('') + all.filter(c => !P.has(c)).map(c => `<div class="bitem">
+    <span class="pic"></span><div><div class="nm">${esc(bm[c]?.n || c)}</div><div class="muted">אין כרגע מחיר באף סניף · כמות ${esc(basket[c])}</div></div>
+    <div class="qty"><button data-rm="${esc(c)}">הסר</button></div></div>`).join('');
   if (!codes.length) return;
   const withClub = $('club').checked, cs = cmpStores();
   const tot = cs.map(s => {
@@ -498,7 +509,68 @@ function route() {
   if (v === 'promos') renderPromos();
 }
 
-function setQty(c, q) { q = Math.max(0, Math.round(q * 10) / 10); if (q) basket[c] = q; else delete basket[c]; store.set('pc_basket_v1', basket); renderBasket(); renderSearch(); }
+// ---- הסל: נשמר בדפדפן, ואם המכשיר חובר גם במאגר הפרטי ב-GitHub ----
+// לכל מוצר נשמרת שעת השינוי האחרון, גם אחרי הסרה (כמות 0). כך שני מכשירים מתמזגים והשינוי המאוחר קובע.
+const GH = 'https://api.github.com/repos/oados112/supermarket-basket/contents/basket.json';
+let bm = store.get('pc_bmeta_v1') || {}, syncT = 0, syncing = null, again = false;
+for (const c in basket) if (!bm[c]) bm[c] = { q: basket[c], t: 1 };  // סל מלפני הסנכרון
+const token = () => store.get('pc_ghtoken') || '';
+const say = m => { $('syncmsg').textContent = m; };
+function touch(c, q) { bm[c] = { q, t: Math.max(Date.now(), (bm[c]?.t || 0) + 1), n: P.get(c)?.name || bm[c]?.n || '' }; }
+function saveLocal() {
+  const old = basket; basket = {};
+  for (const c of Object.keys(old)) if (bm[c]?.q > 0) basket[c] = bm[c].q;
+  for (const c in bm) if (bm[c].q > 0) basket[c] = bm[c].q;
+  store.set('pc_basket_v1', basket); store.set('pc_bmeta_v1', bm);
+}
+function changed() { saveLocal(); renderBasket(); renderSearch(); if (token()) { say('שומר…'); clearTimeout(syncT); syncT = setTimeout(sync, 800); } }
+function setQty(c, q) { touch(c, Math.max(0, Math.round(q * 10) / 10)); changed(); }
+
+// מכניס ל-bm את מה שחדש יותר בענן. מחזיר [השתנה כאן, צריך להעלות]
+function merge(items) {
+  let here = false, up = false;
+  for (const [c, r] of Object.entries(items || {})) {
+    if (!/^\d{1,20}$/.test(c) || !(r?.q >= 0) || !(r.t > 0)) continue;
+    if (!bm[c] || r.t > bm[c].t) { if ((bm[c]?.q || 0) !== r.q) here = true; bm[c] = { q: +r.q, t: +r.t, n: String(r.n || '') }; }
+  }
+  for (const c in bm) if (!items?.[c] || bm[c].t > items[c].t) up = true;
+  return [here, up];
+}
+async function gh(opt = {}) {
+  const res = await fetch(GH, { cache: 'no-store', ...opt, signal: AbortSignal.timeout(20000),
+    headers: { Authorization: 'Bearer ' + token(), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' } });
+  if (!res.ok) throw Object.assign(new Error('GitHub ' + res.status), { status: res.status });
+  return res.json();
+}
+const b64 = t => { let b = ''; for (const x of new TextEncoder().encode(t)) b += String.fromCharCode(x); return btoa(b); };
+const unb64 = t => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g, '')), x => x.charCodeAt(0)));
+async function syncOnce() {
+  for (let n = 0; ; n++) {
+    const f = await gh(), [here, up] = merge(JSON.parse(unb64(f.content)).items);
+    saveLocal(); if (here && D) { renderBasket(); renderSearch(); }
+    if (!up) return;
+    const sent = JSON.stringify({ v: 1, items: bm }, null, 1);
+    try { await gh({ method: 'PUT', body: JSON.stringify({ message: 'עדכון הסל', content: b64(sent + '\n'), sha: f.sha }) }); return; }
+    catch (e) { if (e.status !== 409 || n >= 4) throw e; await new Promise(r => setTimeout(r, 300 + Math.random() * 700)); }  // מכשיר אחר שמר בינתיים
+  }
+}
+function sync() {
+  if (!token()) return Promise.resolve();
+  clearTimeout(syncT);
+  if (syncing) { again = true; return syncing; }
+  syncing = (async () => {
+    try {
+      do { again = false; await syncOnce(); } while (again);
+      say('הסל שמור ב-GitHub · ' + new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }));
+    } catch (e) {
+      say(!token() ? 'הסל נשמר רק בדפדפן הזה.' : (e.status === 401 ? 'קוד הגישה שגוי או שפג תוקפו. נתק וחבר עם קוד חדש.'
+        : e.status === 403 || e.status === 404 ? 'לקוד אין הרשאה לשמור במאגר supermarket-basket (צריך Contents: Read and write).'
+        : 'אין כרגע חיבור ל-GitHub.') + ' בינתיים הסל נשמר בדפדפן הזה.');
+    } finally { syncing = null; }
+  })();
+  return syncing;
+}
+function syncUI() { const on = !!token(); $('syncon').hidden = !on; $('syncset').hidden = on; if (!on) say('הסל נשמר רק בדפדפן הזה.'); }
 
 async function readFile(f) {
   $('loadmsg').textContent = 'טוען…';
@@ -531,7 +603,17 @@ $('pq').addEventListener('input', () => { pShown = 60; renderPromos(); });
 $('psort').addEventListener('change', renderPromos);
 $('pclub').addEventListener('change', renderPromos);
 $('pmore').addEventListener('click', () => { pShown += 60; renderPromos(); });
-$('clear').addEventListener('click', () => { basket = {}; store.set('pc_basket_v1', basket); renderBasket(); renderSearch(); });
+$('clear').addEventListener('click', () => {
+  if (!confirm(token() ? 'לרוקן את הסל בכל המכשירים?' : 'לרוקן את הסל?')) return;
+  for (const c in basket) touch(c, 0);
+  changed();
+});
+$('syncform').addEventListener('submit', e => { e.preventDefault(); const t = $('synctok').value.trim(); if (!t) return;
+  $('synctok').value = ''; store.set('pc_ghtoken', t); syncUI(); say('מתחבר…'); sync(); });
+$('syncnow').addEventListener('click', () => { say('מסנכרן…'); sync(); });
+$('syncoff').addEventListener('click', () => { clearTimeout(syncT); try { localStorage.removeItem('pc_ghtoken'); } catch {} syncUI(); });
+document.addEventListener('visibilitychange', () => sync());  // גם כשחוזרים לדף וגם כשיוצאים ממנו
+addEventListener('online', () => sync());
 $('file').addEventListener('change', e => e.target.files[0] && readFile(e.target.files[0]));
 $('drop').addEventListener('dragover', e => e.preventDefault());
 $('drop').addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) readFile(f); });
@@ -539,6 +621,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.add) setQty(b.dataset.add, (basket[b.dataset.add] || 0) + (P.get(b.dataset.add).w ? 1 : 1));
   if (b.dataset.inc) setQty(b.dataset.inc, (+basket[b.dataset.inc] || 0) + 1);
+  if (b.dataset.rm) setQty(b.dataset.rm, 0);
   if (b.dataset.dec) setQty(b.dataset.dec, (+basket[b.dataset.dec] || 0) - 1);
   if (b.dataset.k) { pFilter = b.dataset.k; store.set('pc_pfilter', pFilter); pShown = 60; document.querySelectorAll('#pstores button').forEach(x => x.setAttribute('aria-pressed', x === b)); renderPromos(); }
   if (b.dataset.qcat) { qCat = b.dataset.qcat; qShown = 40; renderSearch(); $('qcats').querySelector('[aria-pressed=true]')?.focus(); }
@@ -549,6 +632,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { const c = e.target.dataset?.q; if (c) setQty(c, +e.target.value || 0); });
 
 if (EMBED) load(EMBED); else route();
+syncUI(); if (token()) { say('מסנכרן…'); sync(); }
 }
 </script>
 </body>
