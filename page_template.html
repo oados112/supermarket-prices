@@ -490,7 +490,7 @@ function renderPromos() {
 }
 
 function route() {
-  $('tip').hidden = true;
+  hideTip();
   const v = location.hash === '#promos' ? 'promos' : 'basket';
   if (!D) { $('empty').hidden = false; $('v-basket').hidden = $('v-promos').hidden = true; return; }
   $('v-basket').hidden = v !== 'basket'; $('v-promos').hidden = v !== 'promos';
