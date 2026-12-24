@@ -49,6 +49,13 @@ python fetch_prices.py
 schtasks /Create /TN "Prices Weekly" /SC WEEKLY /D THU /ST 07:30 /TR "\"C:\path\to\prices\run_weekly.bat\""
 ```
 
+## הדף בטלפון ועדכון מ-GitHub
+הדף הציבורי: https://oados112.github.io/supermarket-prices/ (בלי תמונות רמי לוי).
+
+- **מהטלפון:** בלשונית Actions, "עדכון מחירים" ואז Run workflow. קרפור וויקטורי לא עונות לשרתים מחוץ לישראל, ולכן נלקחים הקבצים האחרונים שהמחשב העלה. התאריך של כל קובץ מופיע בראש הדף.
+- **מהמחשב:** `run_weekly.bat` מושך את כל הסניפים ומעלה דרך `publish.py` את הדף (ענף `gh-pages`) ואת קובצי קרפור וויקטורי (ענף `chain-files`).
+- `check_access.py` בודק אילו רשתות עונות מהמחשב שמריץ אותו.
+
 ## מבנה latest.json
 - `stores`: לכל סניף ok, store_id, שמות הקבצים וחותמת הזמן, מספר מוצרים ומבצעים.
 - `products`: מערך `[code, name, manufacturer, qty, unit, weighted, global_barcode, {storeKey: price}, category, size]`. `size` הוא `["g" או "ml", כמות]`, או null כשהמשקל לא ידוע. ברקוד בלי אפסים מובילים.

@@ -752,6 +752,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="משיכת מחירים ומבצעים לשבעה סניפים")
     ap.add_argument("--from-dir", type=Path, help="לפענח קבצים מתיקייה במקום להוריד")
     ap.add_argument("--only", nargs="*", help="רק חלק מהסניפים (shufersal universe yochananof yochananof_ekron carrefour carrefour_lod osherad)")
+    ap.add_argument("--saved-dir", type=Path, help="תיקייה עם קבצים שהורדו קודם, לסניפים שב---saved")
+    ap.add_argument("--saved", nargs="*", default=[], help="סניפים שנקראים מ---saved-dir ולא מהרשת (חסומים מחוץ לישראל)")
     ap.add_argument("--public", action="store_true", help="ליצור גם out/site/index.html לפרסום, בלי תמונות רמי לוי")
     ap.add_argument("-v", "--verbose", action="store_true")
     a = ap.parse_args(argv)
@@ -766,7 +768,9 @@ def main(argv=None) -> int:
         if a.only and cfg["key"] not in a.only:
             continue
         try:
-            if a.from_dir:
+            if cfg["key"] in a.saved:
+                results[cfg["key"]] = load_from_dir(cfg, a.saved_dir)
+            elif a.from_dir:
                 results[cfg["key"]] = load_from_dir(cfg, a.from_dir)
             else:
                 if requests is None:

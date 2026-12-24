@@ -254,8 +254,8 @@ function load(data) {
   $('chips').innerHTML = D.stores.map(s => s.ok
     ? `<span class="chip">${esc(s.name)} · ${esc(s.items)} מוצרים · ${esc(s.promos)} מבצעים · קובץ מ-${esc(fmt(s.files?.PriceFull?.ts))}</span>`
     : `<span class="chip bad">${esc(s.name)}: לא נמשך השבוע</span>`).join('');
-  $('sub').textContent = `עודכן ${new Date(D.generated).toLocaleDateString('he-IL')} · ${D.products.length.toLocaleString('he-IL')} מוצרים`;
-  $('foot').innerHTML = 'מקור: קבצי שקיפות המחירים שהרשתות מפרסמות לפי חוק. מחיר המבצע מחושב בקירוב: מבצע "X ב-Y" מחושב כאילו קונים רק את המוצר הזה, גם כשאפשר לערבב מוצרים; מבצעים עם סכום קנייה מינימלי, קנה-קבל, מוצר מתנה וקופונים אישיים לא נכללים בחישוב הסל. כדאי לבדוק בקופה. הקטגוריות נקבעות אוטומטית לפי שם המוצר ועלולות לטעות. תמונות: רמי לוי ו-<a href="https://world.openfoodfacts.org" rel="noreferrer" target="_blank">Open Food Facts</a>, ברישיון CC BY-SA.';
+  $('sub').textContent = `עודכן ${new Date(D.generated).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })} · ${D.products.length.toLocaleString('he-IL')} מוצרים`;
+  $('foot').innerHTML = 'מקור: קבצי שקיפות המחירים שהרשתות מפרסמות לפי חוק. מחיר המבצע מחושב בקירוב: מבצע "X ב-Y" מחושב כאילו קונים רק את המוצר הזה, גם כשאפשר לערבב מוצרים; מבצעים עם סכום קנייה מינימלי, קנה-קבל, מוצר מתנה וקופונים אישיים לא נכללים בחישוב הסל. כדאי לבדוק בקופה. הקטגוריות נקבעות אוטומטית לפי שם המוצר ועלולות לטעות. תמונות: ' + (D.public ? '' : 'רמי לוי ו-') + '<a href="https://world.openfoodfacts.org" rel="noreferrer" target="_blank">Open Food Facts</a>, ברישיון CC BY-SA.' + (D.public ? ' <a href="https://github.com/oados112/supermarket-prices/actions/workflows/update.yml" rel="noreferrer" target="_blank">עדכון מחירים</a> (לבעל הדף).' : '');
   $('pstores').innerHTML = [['all','כל הסניפים'], ...ST.map(s => [s.key, s.name])].map(([k,n]) => `<button data-k="${esc(k)}" aria-pressed="${k===pFilter}">${esc(n)}</button>`).join('');
   bSel = new Set([...bSel].filter(k => ST.some(s => s.key === k)));
   renderStorePick(); $('empty').hidden = true; route(); renderBasket(); renderSearch();

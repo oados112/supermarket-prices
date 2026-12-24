@@ -1,0 +1,28 @@
+name: עדכון מחירים
+on: workflow_dispatch
+permissions:
+  contents: write
+concurrency:
+  group: update
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Jerusalem
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: chain-files
+          path: raw_saved
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install requests
+      # קרפור וויקטורי חסומות מחוץ לישראל, ולכן נקראות מהקבצים האחרונים שהמחשב העלה
+      - run: python fetch_prices.py --public --saved-dir raw_saved --saved carrefour carrefour_lod victory
+      - run: python publish.py page
+        env:
+          GH_TOKEN: ${{ github.token }}
