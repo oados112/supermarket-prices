@@ -740,11 +740,13 @@ def write_outputs(data: dict, public: bool = False) -> None:
         safe = js.replace("</", "<\\/")
         html = html.replace("/*__EMBED_DATA__*/null", safe, 1)
         (OUT_DIR / "prices.html").write_text(html, encoding="utf-8")
-        if public:  # גרסה לפרסום: בלי תמונות משרת רמי לוי
+        if public:  # הגרסה לאינטרנט: אותו דף, מוצפן בסיסמה
+            from lock import lock
             site = OUT_DIR / "site"
-            site.mkdir(exist_ok=True)
-            pub = json.dumps({**data, "public": 1}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-            (site / "index.html").write_text(TEMPLATE.read_text(encoding="utf-8").replace("/*__EMBED_DATA__*/null", pub, 1), encoding="utf-8")
+            site.mkdir(parents=True, exist_ok=True)
+            locked = json.dumps(lock(json.dumps({**data, "public": 1}, ensure_ascii=False, separators=(",", ":"))))
+            page = TEMPLATE.read_text(encoding="utf-8").replace("/*__LOCKED_DATA__*/null", locked, 1)
+            (site / "index.html").write_text(page, encoding="utf-8")
     log.info("נכתב: %s (%d KB)", DATA_DIR / "latest.json", len(js.encode()) // 1024)
 
 
@@ -754,7 +756,7 @@ def main(argv=None) -> int:
     ap.add_argument("--only", nargs="*", help="רק חלק מהסניפים (shufersal universe yochananof yochananof_ekron carrefour carrefour_lod osherad)")
     ap.add_argument("--saved-dir", type=Path, help="תיקייה עם קבצים שהורדו קודם, לסניפים שב---saved")
     ap.add_argument("--saved", nargs="*", default=[], help="סניפים שנקראים מ---saved-dir ולא מהרשת (חסומים מחוץ לישראל)")
-    ap.add_argument("--public", action="store_true", help="ליצור גם out/site/index.html לפרסום, בלי תמונות רמי לוי")
+    ap.add_argument("--public", action="store_true", help="ליצור גם out/site/index.html לאינטרנט, נעול בסיסמה")
     ap.add_argument("-v", "--verbose", action="store_true")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO,

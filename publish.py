@@ -1,4 +1,4 @@
-"""מעלה ל-GitHub את הדף הציבורי (ענף gh-pages) ואת קובצי הרשתות שחסומות מחוץ לישראל (ענף chain-files).
+"""מעלה ל-GitHub את הדף הנעול בסיסמה (ענף gh-pages) ואת קובצי הרשתות שחסומות מחוץ לישראל (ענף chain-files).
 שימוש:  python publish.py page files
 כל ענף מכיל רק את הגרסה האחרונה, כדי שהמאגר לא יתנפח."""
 import json
@@ -43,6 +43,8 @@ def main() -> None:
     if "page" in sys.argv:
         if sum(s["ok"] for s in stores.values()) < len(stores) - 2:
             sys.exit("יותר משני סניפים נכשלו, הדף הקודם נשאר באוויר")
+        if "const LOCKED = {" not in (HERE / "out/site/index.html").read_text(encoding="utf-8"):
+            sys.exit("הדף לא נעול בסיסמה, ולכן לא הועלה")
         push("gh-pages", {"index.html": HERE / "out/site/index.html"})
     if "files" in sys.argv:
         if not all(stores[k]["ok"] for k in BLOCKED):

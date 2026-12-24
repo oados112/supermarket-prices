@@ -90,7 +90,7 @@ button.pri{background:var(--sig);border-color:var(--sig);color:#fff}
 <body>
 <header><div class="wrap">
   <h1>איפה הכי זול השבוע</h1>
-  <p id="sub">מחירים ומבצעים מקבצי השקיפות של שבעה סניפים באזור מזכרת בתיה, בילו ולוד</p>
+  <p id="sub"></p>
   <div class="chips" id="chips"></div>
 </div></header>
 <nav><div class="wrap">
@@ -98,6 +98,12 @@ button.pri{background:var(--sig);border-color:var(--sig);color:#fff}
   <a href="#promos" id="tab-promos">מבצעים</a>
 </div></nav>
 <main><div class="wrap">
+
+<section id="lock" class="empty" hidden>
+  <h2>הדף נעול</h2>
+  <form id="lockform" class="row"><input type="password" id="lockpw" placeholder="סיסמה" aria-label="סיסמה" autocomplete="current-password" style="flex:1 1 180px;max-width:320px"><button class="pri">כניסה</button></form>
+  <p class="muted" id="lockmsg" role="status">אחרי כניסה אחת הדפדפן הזה יזכור אותך.</p>
+</section>
 
 <section id="empty" class="empty" hidden>
   <h2>עדיין אין נתונים בדף</h2>
@@ -173,6 +179,7 @@ button.pri{background:var(--sig);border-color:var(--sig);color:#fff}
 <script>
 {
 const EMBED = /*__EMBED_DATA__*/null;
+const LOCKED = /*__LOCKED_DATA__*/null;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => '₪' + (Math.round(n * 100) / 100).toFixed(2);
@@ -263,10 +270,10 @@ function load(data) {
     ? `<span class="chip">${esc(s.name)} · ${esc(s.items)} מוצרים · ${esc(s.promos)} מבצעים · קובץ מ-${esc(fmt(s.files?.PriceFull?.ts))}</span>`
     : `<span class="chip bad">${esc(s.name)}: לא נמשך השבוע</span>`).join('');
   $('sub').textContent = `עודכן ${new Date(D.generated).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })} · ${D.products.length.toLocaleString('he-IL')} מוצרים`;
-  $('foot').innerHTML = 'מקור: קבצי שקיפות המחירים שהרשתות מפרסמות לפי חוק. מחיר המבצע מחושב בקירוב: מבצע "X ב-Y" מחושב כאילו קונים רק את המוצר הזה, גם כשאפשר לערבב מוצרים; מבצעים עם סכום קנייה מינימלי, קנה-קבל, מוצר מתנה וקופונים אישיים לא נכללים בחישוב הסל. כדאי לבדוק בקופה. הקטגוריות נקבעות אוטומטית לפי שם המוצר ועלולות לטעות. תמונות: ' + (D.public ? '' : 'רמי לוי ו-') + '<a href="https://world.openfoodfacts.org" rel="noreferrer" target="_blank">Open Food Facts</a>, ברישיון CC BY-SA.' + (D.public ? ' <a href="https://github.com/oados112/supermarket-prices/actions/workflows/update.yml" rel="noreferrer" target="_blank">עדכון מחירים</a> (לבעל הדף).' : '');
+  $('foot').innerHTML = 'מקור: קבצי שקיפות המחירים שהרשתות מפרסמות לפי חוק. מחיר המבצע מחושב בקירוב: מבצע "X ב-Y" מחושב כאילו קונים רק את המוצר הזה, גם כשאפשר לערבב מוצרים; מבצעים עם סכום קנייה מינימלי, קנה-קבל, מוצר מתנה וקופונים אישיים לא נכללים בחישוב הסל. כדאי לבדוק בקופה. הקטגוריות נקבעות אוטומטית לפי שם המוצר ועלולות לטעות. תמונות: ' + 'רמי לוי ו-' + '<a href="https://world.openfoodfacts.org" rel="noreferrer" target="_blank">Open Food Facts</a>, ברישיון CC BY-SA.' + (D.public ? ' <a href="https://github.com/oados112/supermarket-prices/actions/workflows/update.yml" rel="noreferrer" target="_blank">עדכון מחירים</a> (לבעל הדף).' : '');
   $('pstores').innerHTML = [['all','כל הסניפים'], ...ST.map(s => [s.key, s.name])].map(([k,n]) => `<button data-k="${esc(k)}" aria-pressed="${k===pFilter}">${esc(n)}</button>`).join('');
   bSel = new Set([...bSel].filter(k => ST.some(s => s.key === k)));
-  renderStorePick(); $('empty').hidden = true; route(); renderBasket(); renderSearch();
+  renderStorePick(); $('empty').hidden = $('lock').hidden = true; route(); renderBasket(); renderSearch();
 }
 
 const ICON = {"dairy": "🥛", "meat": "🍗", "produce": "🍅", "bakery": "🍞", "frozen": "🍦", "pantry": "🍝", "breakfast": "🥣", "snacks": "🍫", "drinks": "🥤", "alcohol": "🍷", "baby": "🍼", "care": "🧴", "clean": "🧽", "home": "🍽️", "pets": "🐾", "tobacco": "🚬", "other": "🛒"};
@@ -274,7 +281,7 @@ const ICON = {"dairy": "🥛", "meat": "🍗", "produce": "🍅", "bakery": "�
 // התמונה מתבקשת רק כשהמוצר מופיע על המסך. אם אין תמונה בשום מקור נשאר אייקון הקטגוריה.
 const RL_URL = c => `https://img.rami-levy.co.il/product/${c}/small.jpg`, noPic = new Set();
 const pic = code => {
-  const p = P.get(code), off = D.images?.[code] ? D.images_base + D.images[code] : '', rl = !D.public && p.it && /^\d{8,14}$/.test(code) ? RL_URL(code) : '';
+  const p = P.get(code), off = D.images?.[code] ? D.images_base + D.images[code] : '', rl = p.it && /^\d{8,14}$/.test(code) ? RL_URL(code) : '';
   const [src, alt] = [off, rl].filter(u => u && !noPic.has(u));
   return `<span class="pic" aria-hidden="true">${ICON[p.cat] || '🛒'}${src ? `<img src="${esc(src)}"${alt ? ` data-alt="${esc(alt)}"` : ''} alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</span>`;
 };
@@ -503,7 +510,7 @@ function renderPromos() {
 function route() {
   hideTip();
   const v = location.hash === '#promos' ? 'promos' : 'basket';
-  if (!D) { $('empty').hidden = false; $('v-basket').hidden = $('v-promos').hidden = true; return; }
+  if (!D) { $('lock').hidden = !LOCKED; $('empty').hidden = !!LOCKED; $('v-basket').hidden = $('v-promos').hidden = true; return; }
   $('v-basket').hidden = v !== 'basket'; $('v-promos').hidden = v !== 'promos';
   for (const t of ['basket', 'promos']) $('tab-' + t).toggleAttribute('aria-current', t === v);
   if (v === 'promos') renderPromos();
@@ -631,7 +638,31 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => { const c = e.target.dataset?.q; if (c) setQty(c, +e.target.value || 0); });
 
-if (EMBED) load(EMBED); else route();
+// ---- כניסה בסיסמה: הנתונים מוצפנים, והמפתח שנגזר מהסיסמה נשמר בדפדפן ----
+const bytes = t => Uint8Array.from(atob(t), x => x.charCodeAt(0));
+async function unlock(raw) {  // מפתח לא נכון זורק שגיאה
+  const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+  const zip = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(LOCKED.iv) }, key, bytes(LOCKED.data));
+  return JSON.parse(await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+}
+async function enter() {
+  $('sub').textContent = '';
+  const k = store.get('pc_key');
+  if (k) try { load(await unlock(bytes(k))); return; } catch { $('lockmsg').textContent = 'צריך להקליד את הסיסמה שוב.'; }
+  route(); $('lockpw').focus();
+}
+$('lockform').addEventListener('submit', async e => {
+  e.preventDefault(); const pw = $('lockpw').value.trim(); if (!pw) return;
+  $('lockmsg').textContent = 'פותח…';
+  let raw, data;
+  try {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+    raw = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(LOCKED.salt), iterations: LOCKED.rounds }, base, 256));
+    data = await unlock(raw);
+  } catch (err) { $('lockmsg').textContent = err.name === 'OperationError' ? 'סיסמה שגויה.' : 'הדפדפן לא הצליח לפתוח את הדף. נסה לעדכן אותו.'; return; }
+  store.set('pc_key', btoa(String.fromCharCode(...raw))); $('lockpw').value = ''; load(data);
+});
+if (EMBED) load(EMBED); else if (LOCKED) enter(); else route();
 syncUI(); if (token()) { say('מסנכרן…'); sync(); }
 }
 </script>
