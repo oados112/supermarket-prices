@@ -20,6 +20,7 @@ import collections
 import datetime as dt
 import ftplib
 import gzip
+import hashlib
 import io
 import json
 import logging
@@ -663,9 +664,34 @@ def load_from_dir(cfg: dict, src: Path) -> dict:
     return result
 
 
+def split_codes(items: dict, chain: str, owners: dict, real: dict, online: bool) -> dict:
+    """קוד פנימי של רשת הוא לא ברקוד: 1501 הוא עגבנייה בקרפור ונקניק בקשת טעמים.
+    מחזיר קוד בקובץ -> קוד בדף. מוצר אחר עם אותו קוד מקבל קוד משלו (997…), ו-real זוכר את המקורי."""
+    out = {}
+    for code, it in items.items():
+        if len(code) >= 8 and not code.startswith("729000000"):
+            continue
+        words = [w[:4] for w in re.findall(r"[^\W\d]{2,}", it["n"].replace('תפו"א', "תפוח"))]
+        seen = owners.setdefault(code, [])
+        hit = next((k for ch, _, k in seen if ch == chain), None)
+        if not hit and len(code) >= 8:  # קוד 729000000 משותף לפעמים באמת, ואז השם פותח באותה מילה
+            hit = next((k for _, w, k in seen if w and words and (w[0] in words or words[0] in w)), None)
+        if not hit:
+            if online:  # באונליין נשמרים רק מוצרים שיש בסניפים
+                out[code] = None
+                continue
+            hit = code if not seen else "997" + str(int(hashlib.sha1(f"{chain}:{code}".encode()).hexdigest(), 16) % 10**10).zfill(10)
+        if (chain, hit) not in [(ch, k) for ch, _, k in seen]:
+            seen.append((chain, words, hit))
+        if hit != code:
+            out[code] = hit
+            real[hit] = code
+    return out
+
+
 def build(results: dict, today: str) -> dict:
     products, prices, promos_out, meta_stores = {}, {}, {}, []
-    sizes = {}
+    sizes, owners, real = {}, {}, {}
     for cfg in STORES:
         key = cfg["key"]
         res = results.get(key)
@@ -680,6 +706,8 @@ def build(results: dict, today: str) -> dict:
         entry["store_name"] = res["store"].get("name", "")
         entry["files"] = {k: {"name": v["name"], "ts": v["ts"]} for k, v in res["files"].items()}
         items = parse_prices(parse_xml(res["files"]["PriceFull"]["raw"]))
+        new = split_codes(items, cfg["chain_id"], owners, real, bool(cfg.get("online")))
+        items = {new.get(c, c): it if c not in new else {**it, "it": 0} for c, it in items.items() if new.get(c, c)}
         if cfg.get("online"):
             items = {c: it for c, it in items.items() if c in products}
         promos = merge_promos(parse_promos(parse_xml(res["files"]["PromoFull"]["raw"]), today))
@@ -696,7 +724,7 @@ def build(results: dict, today: str) -> dict:
         # רק פריטים שיש להם מחיר בסניף
         clean = []
         for p in promos:
-            terms = {c: t for c, t in p.pop("terms").items() if c in items}
+            terms = {c: t for c, t in ((new.get(c, c), t) for c, t in p.pop("terms").items()) if c in items}
             if not terms:
                 continue
             p["i"] = list(terms)
@@ -737,6 +765,7 @@ def build(results: dict, today: str) -> dict:
         "product_fields": ["code", "name", "manufacturer", "qty", "unit", "weighted", "global_barcode", "prices", "category", "size"],
         "categories": categories.NAMES,
         "products": prod_rows,
+        "real": real,
         "promos": promos_out,
     }
 

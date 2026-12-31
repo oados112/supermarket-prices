@@ -392,7 +392,7 @@ function renderSearch() {
   const toks = q.split(' '), digits = /^\d+$/.test(q), code = q.replace(/^0+/, '');
   const stores = cmpStores(), withClub = $('club').checked;
   // רק מוצרים שנמכרים לפחות באחד מהסניפים שנבחרו
-  let out = [...P.values()].filter(p => (digits || !D.hide?.[p.code]) && (digits ? p.code.includes(code) : matches(p, toks)) && stores.some(s => p.prices[s.key] != null));
+  let out = [...P.values()].filter(p => (digits || !D.hide?.[p.code]) && (digits ? realCode(p.code).includes(code) : matches(p, toks)) && stores.some(s => p.prices[s.key] != null));
   const cnt = {}; for (const p of out) cnt[p.cat] = (cnt[p.cat] || 0) + 1;
   if (qCat !== 'all' && !cnt[qCat]) qCat = 'all';
   const cats = Object.entries(D.categories).filter(([k]) => cnt[k]).sort((a, b) => cnt[b[0]] - cnt[a[0]]);
@@ -411,7 +411,7 @@ function renderSearch() {
   $('reshint').hidden = out.length > 0;
   if (!out.length) $('reshint').textContent = bSel.size ? 'לא נמצא מוצר בסניפים שבחרת. נסה מילה אחרת או הוסף סניף.' : 'לא נמצא מוצר. נסה מילה אחרת או ברקוד.';
   $('res').innerHTML = out.slice(0, qShown).map(p => `<li>
-    ${pic(p.code)}<div><div class="nm">${esc(p.name)}</div><div class="muted">${sizeText(p)}${esc(p.mfr)}${p.mfr ? ' · ' : ''}${GEN(p.code) ? 'ברקוד שונה בכל רשת' : 'ברקוד ' + esc(p.code) + moreCodes(p.code)}${p.w ? ' · שקיל (מחיר לק"ג)' : ''}${p.it || GEN(p.code) ? '' : ' · קוד פנימי של הרשת'}${kspOk(p) ? ' · ' + kspLink(p.code) : ''}</div></div>
+    ${pic(p.code)}<div><div class="nm">${esc(p.name)}</div><div class="muted">${sizeText(p)}${esc(p.mfr)}${p.mfr ? ' · ' : ''}${GEN(p.code) ? 'ברקוד שונה בכל רשת' : 'ברקוד ' + esc(realCode(p.code)) + moreCodes(p.code)}${p.w ? ' · שקיל (מחיר לק"ג)' : ''}${p.it || GEN(p.code) ? '' : ' · קוד פנימי של הרשת'}${kspOk(p) ? ' · ' + kspLink(p.code) : ''}</div></div>
     <button class="pri" data-add="${esc(p.code)}">${basket[p.code] ? 'בסל ✓' : 'הוספה'}</button>
     <div class="pr">${priceChips(p.code)}</div></li>`).join('');
   $('qmore').hidden = out.length <= qShown;
@@ -420,6 +420,7 @@ function renderSearch() {
 // KSP חוסמת משיכה אוטומטית. לכן: קישור לחיפוש לפי ברקוד, ומחיר שהמשתמש רשם
 const kspOk = p => p && (D.ksp?.items[p.code] || bm[p.code]?.k);  // רק מוצרים שנמצאו שם
 const kspPrice = c => bm[c]?.k || D.ksp?.items[c] || 0;
+const realCode = c => D.real?.[c] || c;  // קוד שהופרד כי ברשת אחרת הוא מוצר אחר
 const GEN = c => /^99[89]\d{10}$/.test(c) && !!D.alias?.[c];  // שורה כללית שלנו, בלי ברקוד אמיתי
 const moreCodes = c => D.same?.[c] ? ` ועוד ${D.same[c].length - 1}` : '';
 const kspLink = c => `<a class="muted" href="https://ksp.co.il/web/cat/?search=${encodeURIComponent(c)}" target="_blank" rel="noreferrer">חיפוש ב-KSP ↗</a>`;
@@ -499,7 +500,7 @@ function renderBasket() {
     if (!basket[c]) return `<span class="offc"><button class="offb" id="bo-${id}" data-on="${id}" aria-label="להוסיף לסל: ${esc(nameOf(c))}"><i>${STAPLE.get(c)?.i || ICON[catOf(c)] || '🛒'}</i>${esc(STAPLE.get(c)?.n || nameOf(c))}</button><button class="rmb" data-rm="${id}" aria-label="למחוק מהרשימה: ${esc(nameOf(c))}">✕</button></span>`;
     return `<div class="bitem${m.g ? ' got' : ''}"><button class="chk" id="bc-${id}" data-got="${id}" aria-pressed="${!!m.g}" aria-label="נלקח: ${esc(nameOf(c))}">✓</button>
     ${p ? pic(c) : '<span class="pic"></span>'}<div><div class="nm">${esc(nameOf(c))}</div>
-      <div class="muted">${m.g ? 'בעגלה' + (m.by ? ' · ' + esc(m.by) : '') : p ? (GEN(c) ? 'קוד שונה בכל רשת' : esc(c) + moreCodes(c)) + (p.w ? ' · כמות בק"ג' : '') : 'אין כרגע מחיר באף סניף'}</div>
+      <div class="muted">${m.g ? 'בעגלה' + (m.by ? ' · ' + esc(m.by) : '') : p ? (GEN(c) ? 'קוד שונה בכל רשת' : esc(realCode(c)) + moreCodes(c)) + (p.w ? ' · כמות בק"ג' : '') : 'אין כרגע מחיר באף סניף'}</div>
       <div class="offer" data-offer="${id}" hidden></div>
       <div class="row"><div class="qty"><button data-dec="${id}" aria-label="פחות">−</button><input type="number" min="0" step="${p?.w ? '0.1' : '1'}" value="${esc(basket[c])}" data-q="${id}" id="bq-${id}" aria-label="כמות"><button data-inc="${id}" aria-label="יותר">+</button></div>
       ${kspOk(p) ? `<button class="ksp" id="bk-${id}" data-ksp="${id}">KSP ${money(kspPrice(c))}</button>${kspLink(c)}` : ''}
@@ -860,10 +861,12 @@ const SHOPS = [
 // למוצר כללי: קודם הקוד של אותה רשת (באתרים של רמי לוי ושופרסל 7290000000100 הוא 100), ואחריו ברקודים של אותו מוצר מרשתות אחרות.
 // בשופרסל גם מוצרים רגילים של 729000 רשומים בלי הקידומת (חלב: 4131074)
 function shopCodes(c, shop) {
-  const short = x => /^72900+/.test(x) ? [x.replace(/^72900+/, ''), x] : [x], a = D.alias?.[c] || {}, real = !GEN(c);
-  const own = shop.k.map(k => a[k]).filter(Boolean), more = real ? [c, ...(D.same?.[c] || [])] : Object.values(a).filter(x => /^\d{12,14}$/.test(x) && !/^72900000/.test(x));
+  const short = x => /^72900+/.test(x) ? [x.replace(/^72900+/, ''), x] : [x], a = D.alias?.[c] || {}, real = !GEN(c), pr = P.get(c)?.prices || {};
+  const inner = x => x.length < 8 || x.startsWith('729000000');  // קוד פנימי נשלח רק לרשת שלו: אצל אחרת הוא מוצר אחר
+  const own = shop.k.map(k => a[k] || (real && pr[k] != null ? c : '')).filter(Boolean).map(realCode);
+  const more = (real ? [c, ...(D.same?.[c] || [])] : Object.values(a).filter(x => !/^72900000/.test(x))).map(realCode).filter(x => !inner(x) && (real || /^\d{12,14}$/.test(x)));
   // הסימנייה מנסה את הקודים לפי הסדר ועוצרת בראשון שנמצא, ולכן מוצר עם כמה ברקודים נכנס פעם אחת
-  return [...new Set([...own.flatMap(x => shop.strip && !real || shop.short ? short(x) : [x]), ...more.flatMap(x => shop.short ? short(x) : [x])])].slice(0, 8);
+  return [...new Set([...own.flatMap(x => shop.strip && (!real || inner(x)) || shop.short ? short(x) : [x]), ...more.flatMap(x => shop.short ? short(x) : [x])])].slice(0, 8);
 }
 const FILLCODE = 'javascript:' + encodeURIComponent('(' + FILL + ')()');
 $('bmk').href = FILLCODE;
