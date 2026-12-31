@@ -451,10 +451,11 @@ function storeOffers(c, s, withClub) {
     .sort((a, b) => b.ok - a.ok || a.u - b.u);
 }
 const offerWhat = ({ p, r, reg }) => `${r.w ? `${money(r.total)} לק"ג${r.min > 0.1 ? ` בקנייה של ${num(r.min)} ק"ג ומעלה` : ''}` : r.qty === 1 ? `${money(r.total)} במקום ${money(reg)}` : `${r.qty} ב-${money(r.total)}`}${offerTags(p)}${p.mp > 0 ? ` · בקנייה מעל ${money(p.mp)}` : ''}`;
-// באילו סניפים נוספים יש מבצע על אותו מוצר. סניפים עם אותם תנאים מופיעים יחד
+// באילו סניפים נוספים יש מבצע על אותו מוצר. סניפים עם אותם תנאים מופיעים יחד. מבצע יקר יותר ליחידה (או לק"ג) לא מוצג
 function alsoOn(c, key) {
-  const by = new Map(), withClub = $('club').checked;
-  for (const o of [...ST, ...SO].filter(s => s.key !== key).map(s => storeOffers(c, s, withClub)[0]).filter(Boolean).sort((a, b) => b.ok - a.ok || a.u - b.u)) {
+  const by = new Map(), withClub = $('club').checked, here = [...ST, ...SO].find(s => s.key === key);
+  const top = storeOffers(c, here, withClub)[0]?.u ?? P.get(c)?.prices[key] ?? Infinity;
+  for (const o of [...ST, ...SO].filter(s => s.key !== key).map(s => storeOffers(c, s, withClub)[0]).filter(o => o && o.u <= top + 0.005).sort((a, b) => b.ok - a.ok || a.u - b.u)) {
     const w = offerWhat(o); if (!by.has(w)) by.set(w, []); by.get(w).push(o.s.name);
   }
   return by.size ? `<div class="also"><b>מבצע גם ב:</b>${[...by].map(([w, n]) => `<div>${esc(n.join(', '))}: ${w}</div>`).join('')}</div>` : '';
