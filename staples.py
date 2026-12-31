@@ -6,6 +6,8 @@ import re
 from collections import Counter, defaultdict
 from statistics import median
 
+import units
+
 ITEMS = [
     ("7290004131074", "חלב 3% ליטר", "🥛"), ("7290004127329", "קוטג' 5%", "🧀"), ("7290000048185", "גבינה לבנה 5%", "🧀"),
     ("7290004122270", "גבינה צהובה פרוסה", "🧀"), ("7290116932033", "חמאה", "🧈"), ("7290004125455", "שמנת חמוצה", "🥛"),
@@ -177,7 +179,7 @@ def add(data: dict) -> None:
         if best:
             alias[code] = {s: c for s, (_, c) in best.items()}
             rows.append([code, name + (' (לק"ג)' if weighed else ""), "הזול מסוגו בכל סניף", "1", 'ק"ג' if weighed else "יח'",
-                         weighed, 0, {s: v for s, (v, _) in best.items()}, cat, ["g", 1000.0] if weighed else None])
+                         weighed, 0, {s: v for s, (v, _) in best.items()}, cat, ["g", 1000.0] if weighed else ["u", 12, "ביצה"]])
     merged, merged_alias = _merge(data, {c for g in SAME for c in alias.get(g, {}).values()})
     alias.update(merged_alias)
     # hide: קוד של רשת אחת -> השורה המאוחדת. קוד שהמחיר שלו באחד הסניפים שונה נשאר גם בשורה משלו
@@ -192,6 +194,7 @@ def add(data: dict) -> None:
     data["hide"] = hide
     data["words"] = {g: " ".join(sorted({by_code[c][1] for c in alias[g].values()})) for g in SAME if g in alias}
     data["products"].extend(rows + merged)
+    data["kinds"] = units.kinds([p for p in data["products"] if p[0] not in hide])
     known = {p[0] for p in data["products"]}
     data["alias"] = alias
     data["staples"] = [[c, n, i] for c, n, i in [*((g[0], g[1], g[2]) for g in GENERIC), *((hide.get(c, c), n, i) for c, n, i in ITEMS)]

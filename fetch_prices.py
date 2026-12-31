@@ -34,6 +34,7 @@ import xml.etree.ElementTree as ET
 
 import categories
 import staples
+import units
 import images
 
 try:
@@ -691,7 +692,7 @@ def split_codes(items: dict, chain: str, owners: dict, real: dict, online: bool)
 
 def build(results: dict, today: str) -> dict:
     products, prices, promos_out, meta_stores = {}, {}, {}, []
-    sizes, owners, real = {}, {}, {}
+    sizes, owners, real, raw = {}, {}, {}, {}
     for cfg in STORES:
         key = cfg["key"]
         res = results.get(key)
@@ -720,6 +721,7 @@ def build(results: dict, today: str) -> dict:
             if not pr["m"] and it["m"]:
                 pr["m"] = it["m"]
             prices.setdefault(code, {})[key] = it["p"]
+            raw.setdefault(code, []).append((it["n"], it["q"], it["u"]))
             sizes.setdefault(code, {})[key] = (cfg["chain_id"], it["size"])
         # רק פריטים שיש להם מחיר בסניף
         clean = []
@@ -756,8 +758,12 @@ def build(results: dict, today: str) -> dict:
             p["cat"] = categories.promo_category(p["d"], [cats[c] for c in p["i"]])
     # מבנה קומפקטי: products כמערך כדי לחסוך מקום
     codes = sorted(products)
+
+    def size_of(c: str) -> list | None:
+        counted = None if products[c]["w"] else units.count_size(raw[c] + [(products[c]["n"], "", "")])
+        return product_size(sizes[c], products[c]["n"]) if counted is None else counted or None
     prod_rows = [[c, products[c]["n"], products[c]["m"], products[c]["q"], products[c]["u"],
-                  products[c]["w"], products[c]["it"], prices[c], cats[c], product_size(sizes[c], products[c]["n"])] for c in codes]
+                  products[c]["w"], products[c]["it"], prices[c], cats[c], size_of(c)] for c in codes]
     return {
         "generated": dt.datetime.now().isoformat(timespec="seconds"),
         "today": today,
