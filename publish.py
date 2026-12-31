@@ -47,7 +47,8 @@ def main() -> None:
             sys.exit("יותר משני סניפים נכשלו, הדף הקודם נשאר באוויר")
         if "const LOCKED = {" not in (HERE / "out/site/index.html").read_text(encoding="utf-8"):
             sys.exit("הדף לא נעול בסיסמה, ולכן לא הועלה")
-        push("gh-pages", {"index.html": HERE / "out/site/index.html", "last.json": HERE / "data/last.json"})
+        app = {f.name: f for f in (HERE / "site").iterdir()}  # אייקון ופתיחה בלי קליטה
+        push("gh-pages", {**app, "index.html": HERE / "out/site/index.html", "last.json": HERE / "data/last.json"})
     if "files" in sys.argv:
         if not all(stores[k]["ok"] for k in BLOCKED):
             sys.exit("אחד הסניפים החסומים נכשל, הקבצים הקודמים נשארים")

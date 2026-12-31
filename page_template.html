@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!--__APP_LINKS__-->
 <title>מחירים ומבצעים בסופרים</title>
 <meta name="claude:search" content="השוואת מחירים ומבצעים בין שבעה סופרמרקטים לפי קבצי שקיפות המחירים. מחפשים מוצר לפי שם או ברקוד, מוסיפים לסל ורואים את הסכום בכל סניף ואיזה הכי זול. יש גם רשימת מבצעים עם חיפוש וסינון לפי סניף. דף בעברית מימין לשמאל, בסגנון מחשבון סל קניות.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -36,6 +37,9 @@ button.pri{background:var(--sig);border-color:var(--sig);color:#fff}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .muted{color:var(--mute);font-size:14px}
 .res{list-style:none;margin:12px 0 0;padding:0}
+#appbox{border-top:1px solid var(--line);margin-top:14px;padding-top:4px}#appbox summary{cursor:pointer;font-weight:600;padding:10px 0}
+#fresh:empty{display:none}#fresh{position:fixed;z-index:8;bottom:calc(16px + env(safe-area-inset-bottom));inset-inline:0;margin:auto;width:max-content;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--sig);border-radius:14px;padding:8px 14px;box-shadow:0 8px 28px rgba(0,0,0,.22);font-weight:600}
+@media(max-width:860px){#fresh{bottom:calc(78px + env(safe-area-inset-bottom))}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:none}
 #hsum{display:none}
@@ -179,6 +183,9 @@ body[data-v=basket] #wherecol,body[data-v=where] #listcol{display:none}
       <div id="bempty" class="muted">הרשימה ריקה. חפש מוצר למעלה כדי להוסיף.</div>
       <div id="blist"></div>
       <div class="row" style="margin-top:10px"><button id="clear" hidden>נקה עגלה</button></div>
+      <details id="appbox" hidden><summary>אייקון במסך הבית</summary>
+        <p class="muted" id="apphow"></p><button class="pri" id="appadd" hidden>הוספה למסך הבית</button>
+      </details>
       <div class="sync">
         <p class="muted" id="syncmsg" role="status"></p>
         <div class="row" style="margin-bottom:8px"><label for="me" class="muted">השם שלי, כדי לדעת מי לקח כל פריט</label><input type="search" id="me" maxlength="20" autocomplete="off" style="flex:1 1 120px"></div>
@@ -242,6 +249,7 @@ body[data-v=basket] #wherecol,body[data-v=where] #listcol{display:none}
 </section>
 
 <div class="foot" id="foot"></div>
+<div id="fresh" role="status"></div>
 <div id="tip" role="tooltip" hidden></div>
 </div></main>
 
@@ -1008,6 +1016,7 @@ document.addEventListener('click', e => {
   if (b.dataset.inc) setQty(b.dataset.inc, (+basket[b.dataset.inc] || 0) + 1);
   if (b.dataset.rm) { touch(b.dataset.rm, { q: 0, g: 0, x: 1 }); changed(); }
   if (b.dataset.offb) setQty(b.dataset.offb, 0);
+  if (b.dataset.reload) location.reload();
   if (b.dataset.open) { openItem = openItem === b.dataset.open ? null : b.dataset.open; altOpen = null; renderBasket(); }
   if (b.dataset.alt) { altOpen = altOpen === b.dataset.alt ? null : b.dataset.alt; renderBasket(); }
   if (b.dataset.swap) { const [from, to] = b.dataset.swap.split('|'), q = basket[from]; altOpen = null; openItem = to; setQty(from, 0); setQty(to, q); }
@@ -1050,6 +1059,21 @@ $('lockform').addEventListener('submit', async e => {
   } catch (err) { $('lockmsg').textContent = err.name === 'OperationError' ? 'סיסמה שגויה.' : 'הדפדפן לא הצליח לפתוח את הדף. נסה לעדכן אותו.'; return; }
   store.set('pc_key', btoa(String.fromCharCode(...raw))); $('lockpw').value = ''; load(data);
 });
+// ---- האתר כאפליקציה: אייקון במסך הבית ופתיחה בלי קליטה (site/sw.js). רק בגרסה שבאינטרנט ----
+if (LOCKED && 'serviceWorker' in navigator && isSecureContext) {
+  const sw = navigator.serviceWorker; let asked = Date.now(), ask = null;
+  sw.register('sw.js').catch(() => {});
+  sw.addEventListener('message', e => { if (e.data === 'new') $('fresh').innerHTML = 'יש מחירים חדשים <button class="pri" data-reload="1">רענון</button>'; });
+  document.addEventListener('visibilitychange', () => {  // אפליקציה שנשארה פתוחה: בדיקה בחזרה אליה, לכל היותר פעם בחצי שעה
+    if (!document.hidden && Date.now() - asked > 18e5) { asked = Date.now(); sw.controller?.postMessage('check'); } });
+  $('appbox').hidden = matchMedia('(display-mode: standalone)').matches || !!navigator.standalone;
+  $('apphow').textContent = /iPhone|iPad/.test(navigator.userAgent)
+    ? 'ב-Safari: כפתור השיתוף, ואז "הוספה למסך הבית". האייקון נפתח עם רשימה נפרדת מזו של Safari, ולכן צריך להקליד בו שוב את הסיסמה ולחבר שוב את שמירת הסל.'
+    : 'בתפריט הדפדפן בוחרים "הוספה למסך הבית" או "התקנה". אחרי פתיחה אחת עם קליטה, האתר נפתח גם בלי קליטה.';
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; $('appadd').hidden = false; });
+  $('appadd').addEventListener('click', async () => { await ask?.prompt(); ask = null; $('appadd').hidden = true; });
+  addEventListener('appinstalled', () => { $('appbox').hidden = true; });
+}
 if (EMBED) load(EMBED); else if (LOCKED) enter(); else route();
 syncUI(); if (token()) { say('מסנכרן…'); sync(); }
 }

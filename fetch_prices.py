@@ -47,6 +47,9 @@ DATA_DIR = HERE / "data"
 OUT_DIR = HERE / "out"
 RAW_DIR = HERE / "raw"
 TEMPLATE = HERE / "page_template.html"
+APP_LINKS = ('<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">'
+             '<link rel="apple-touch-icon" href="icon-180.png"><meta name="theme-color" content="#00a862">'
+             '<meta name="apple-mobile-web-app-title" content="הכי זול">')
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) PriceCompare/1.0"}
 TIMEOUT = 60
@@ -814,6 +817,7 @@ def write_outputs(data: dict, public: bool = False) -> None:
             site.mkdir(parents=True, exist_ok=True)
             locked = json.dumps(lock(json.dumps({**data, "public": 1}, ensure_ascii=False, separators=(",", ":"))))
             page = TEMPLATE.read_text(encoding="utf-8").replace("/*__LOCKED_DATA__*/null", locked, 1)
+            page = page.replace("<!--__APP_LINKS__-->", APP_LINKS, 1)
             (site / "index.html").write_text(page, encoding="utf-8")
     log.info("נכתב: %s (%d KB)", DATA_DIR / "latest.json", len(js.encode()) // 1024)
 
