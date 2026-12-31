@@ -1,7 +1,10 @@
 # -*- coding: utf-8 -*-
 """הרשימה הקבועה: מה שקונים בדרך כלל. מופיעה בסל באפור, ולחיצה מכניסה לסל.
 לשינוי: מוסיפים או מוחקים שורה כאן. לכל שורה ברקוד, שם קצר ואייקון."""
+import hashlib
 import re
+from collections import Counter, defaultdict
+from statistics import median
 
 ITEMS = [
     ("7290004131074", "חלב 3% ליטר", "🥛"), ("7290004127329", "קוטג' 5%", "🧀"), ("7290000048185", "גבינה לבנה 5%", "🧀"),
@@ -41,6 +44,55 @@ GENERIC = [
 ]
 
 
+# במוצרים האלה התבנית מתארת מוצר אחד ממש, ולכן השורה הכללית מחליפה בחיפוש את שורות הרשתות
+SAME = {"9990000000011", "9990000000028", "9990000000035", "9990000000066", "9990000000073", "9990000000097", "9990000000103"}
+
+
+def _same_name(name: str) -> str:
+    """שם אחיד להשוואה בין רשתות. רק הבדלי כתיב, לא הבדלי סוג (שרי, מגי, אורגני נשארים בשם)."""
+    n = re.sub(r"עגבני(יה|יות|ות)", "עגבניה", name)
+    n = re.sub(r'תפו"?א(?!\w)', "תפוח אדמה", n)
+    n = re.sub(r"(?<!\w)(ישראל|מובחרת?|במשקל|שקיל)(?!\w)", " ", n)
+    return re.sub(r"\s+", " ", re.sub(r'[^\w"%]+', " ", n)).strip()
+
+
+def _merge(data: dict, taken: set) -> tuple[list, dict]:
+    """מאחד מוצרים עם אותו שם וקוד שונה בכל רשת. שני מוצרים שונים באותו סניף לא מתאחדים."""
+    groups = defaultdict(list)
+    for p in data["products"]:
+        # ברקוד בינלאומי זהה בכל הרשתות ולא צריך איחוד. שם שנחתך (…) לא מספיק כדי לדעת שזה אותו מוצר
+        if p[0] not in taken and not p[1].endswith("…") and (p[5] or not p[6]):
+            groups[_same_name(p[1]), p[8], p[5]].append(p)
+    rows, alias = [], {}
+    for (name, cat, weighed), members in groups.items():
+        by_store = defaultdict(list)
+        for p in members:
+            for store, price in p[7].items():
+                if not (store.startswith("ramilevy") and weighed and price == 5.0):
+                    by_store[store].append((price, p[0]))
+        # כמה קודים באותו סניף: בפירות וירקות הזול הוא הרגיל, ובשאר אי אפשר לדעת ולכן הסניף נשאר בנפרד
+        best = {s: min(v) for s, v in by_store.items()
+                if len({x for x, _ in v}) == 1 or (weighed and cat != "meat")}
+        if not best:
+            continue
+        mid = median(x for x, _ in best.values())
+        best = {s: v for s, v in best.items() if mid / 2.5 <= v[0] <= mid * 2.5}
+        prices = [x for x, _ in best.values()]
+        # פי 2 במחיר מחוץ לפירות וירקות: כנראה מוצר אחר עם אותו שם (טרי ומעושן, למשל)
+        if cat not in ("produce", "other", "care") and max(prices) > 2 * min(prices):
+            continue
+        if len({s.split("_")[0] for s in best}) < 2 or len({c for _, c in best.values()}) < 2:
+            continue
+        code = "998" + str(int(hashlib.sha1(f"{name}|{cat}|{weighed}".encode()).hexdigest(), 16) % 10**10).zfill(10)
+        chosen = {c for _, c in best.values()}
+        first = next(p for p in members if p[0] in chosen)
+        title = Counter(p[1] for p in members if p[0] in chosen).most_common(1)[0][0]
+        alias[code] = {s: c for s, (_, c) in best.items()}
+        rows.append([code, title, "", first[3], first[4], weighed, 0, {s: x for s, (x, _) in best.items()}, cat,
+                     first[9]])
+    return rows, alias
+
+
 def add(data: dict) -> None:
     """מוסיף ל-data את המוצרים הכלליים, את הרשימה הקבועה ואת הקוד האמיתי של כל מוצר כללי בכל סניף."""
     alias, rows = {}, []
@@ -58,7 +110,18 @@ def add(data: dict) -> None:
             alias[code] = {s: c for s, (_, c) in best.items()}
             rows.append([code, name + (' (לק"ג)' if weighed else ""), "הזול מסוגו בכל סניף", "1", 'ק"ג' if weighed else "יח'",
                          weighed, 0, {s: v for s, (v, _) in best.items()}, cat, ["g", 1000.0] if weighed else None])
-    data["products"].extend(rows)
+    merged, merged_alias = _merge(data, {c for g in SAME for c in alias.get(g, {}).values()})
+    alias.update(merged_alias)
+    # hide: קוד של רשת אחת -> השורה המאוחדת. קוד שהמחיר שלו באחד הסניפים שונה נשאר גם בשורה משלו
+    by_code, hide = {p[0]: p for p in data["products"]}, {}
+    for row in rows + merged:
+        if row[0] in SAME or row[0] in merged_alias:
+            for c in set(alias[row[0]].values()):
+                if all(row[7].get(s) == x for s, x in by_code[c][7].items()):
+                    hide[c] = row[0]
+    data["hide"] = hide
+    data["words"] = {g: " ".join(sorted({by_code[c][1] for c in alias[g].values()})) for g in SAME if g in alias}
+    data["products"].extend(rows + merged)
     known = {p[0] for p in data["products"]}
     data["alias"] = alias
     data["staples"] = [[c, n, i] for c, n, i in [*((g[0], g[1], g[2]) for g in GENERIC), *ITEMS] if c in known]

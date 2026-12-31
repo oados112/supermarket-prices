@@ -61,6 +61,7 @@ button.pri{background:var(--sig);border-color:var(--sig);color:#fff}
 .offc{display:inline-flex;align-items:center;border:1px dashed var(--line);border-radius:99px;background:var(--card)}
 .offc button{min-height:40px;font-size:15px}.offb{border:0;background:none;font-weight:400;padding:0 14px 0 4px;color:var(--mute);border-radius:99px}.offb i{font-style:normal;filter:grayscale(1);opacity:.6;margin-inline-end:6px}.offb:hover{color:var(--ink)}
 .rmb{border:0;background:none;color:var(--mute);min-width:36px;padding:0;opacity:.6;border-radius:99px}
+.offer{font-size:14px;margin-top:4px;padding:6px 10px;border-radius:8px;background:var(--card);border-inline-start:3px solid var(--sig)}.offer .yes{color:var(--sig);font-weight:600}.offer .row{margin-top:4px}
 .ksp.on{background:var(--sig);border-color:var(--sig);color:#fff}
 .onl{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.onl h3{font-size:18px;margin-bottom:6px}.onl summary{cursor:pointer;font-weight:600;padding:8px 0}
 .lnk{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;text-decoration:none}
@@ -226,7 +227,7 @@ const matches = (p, toks, text = p.key) => toks.every(t => text.includes(t) || (
 const norm = s => String(s || '').toLowerCase().replace(/["'״׳`]/g, '').replace(/[-_.,/()…]/g, ' ').replace(/\s+/g, ' ').trim();
 
 // תנאי המבצע למוצר: [כמות, מחיר לכל הכמות, כמות מרבית, מחיר לק"ג במוצר שקיל]
-const terms = (p, code) => p.t[p.ti ? p.ti[p.i.indexOf(code)] : 0];
+const terms = (p, code) => { const i = p.i.indexOf(code); return p.t[p.ti ? p.ti[i < 0 ? p.a?.[code] ?? 0 : i] : 0]; };  // p.a: המקום של מוצר מאוחד במבצע
 
 // כלל מבצע: {qty, total} או null. במוצר שקיל total הוא מחיר לק"ג ו-min המשקל המינימלי. זהה ללוגיקה בסקריפט הפייתון.
 function rule(p, code, regular, ignoreMin) {
@@ -289,9 +290,9 @@ function load(data) {
   D = data; P.clear(); PI = {}; groupCache = {};
   ST = D.stores.filter(s => s.ok && !s.online); SO = D.stores.filter(s => s.ok && s.online);
   STAPLE = new Map((D.staples || []).map(([c, n, i]) => [c, { n, i }]));
-  for (const r of D.products) P.set(r[0], { code:r[0], name:r[1], mfr:r[2], qty:r[3], unit:r[4], w:r[5], it:r[6], prices:r[7], cat:r[8], size:r[9], yl:isYellow(r), key:norm(r[1] + ' ' + r[2]) });
+  for (const r of D.products) P.set(r[0], { code:r[0], name:r[1], mfr:r[2], qty:r[3], unit:r[4], w:r[5], it:r[6], prices:r[7], cat:r[8], size:r[9], yl:isYellow(r), key:norm(r[1] + ' ' + r[2] + ' ' + (D.words?.[r[0]] || '')) });
   for (const s of [...ST, ...SO]) { const m = new Map(); for (const p of (D.promos[s.key] || [])) for (const c of p.i) { if (!m.has(c)) m.set(c, []); m.get(c).push(p); }
-    for (const [v, by] of Object.entries(D.alias || {})) if (m.has(by[s.key])) m.set(v, m.get(by[s.key]));  // מוצר כללי מקבל את המבצעים של המוצר האמיתי בסניף
+    for (const [v, by] of Object.entries(D.alias || {})) if (m.has(by[s.key])) { m.set(v, m.get(by[s.key])); for (const p of m.get(v)) (p.a ??= {})[v] = p.i.indexOf(by[s.key]); }  // מוצר כללי מקבל את המבצעים של המוצר האמיתי בסניף
     PI[s.key] = m; }
   const fmt = ts => ts ? `${ts.slice(6,8)}/${ts.slice(4,6)}` : '';
   $('chips').innerHTML = D.stores.map(s => s.ok
@@ -309,7 +310,7 @@ const ICON = {"dairy": "🥛", "meat": "🍗", "produce": "🍅", "bakery": "�
 // התמונה מתבקשת רק כשהמוצר מופיע על המסך. אם אין תמונה בשום מקור נשאר אייקון הקטגוריה.
 const RL_URL = c => `https://img.rami-levy.co.il/product/${c}/small.jpg`, noPic = new Set();
 const pic = code => {
-  const p = P.get(code), off = D.images?.[code] ? D.images_base + D.images[code] : '', rl = p.it && /^\d{8,14}$/.test(code) ? RL_URL(code) : '';
+  const p = P.get(code), im = [code, ...Object.values(D.alias?.[code] || {})].map(c => D.images?.[c]).find(Boolean), off = im ? D.images_base + im : '', rl = p.it && /^\d{8,14}$/.test(code) ? RL_URL(code) : '';
   const [src, alt] = [off, rl].filter(u => u && !noPic.has(u));
   return `<span class="pic" aria-hidden="true">${ICON[p.cat] || '🛒'}${src ? `<img src="${esc(src)}"${alt ? ` data-alt="${esc(alt)}"` : ''} alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</span>`;
 };
@@ -386,7 +387,7 @@ function renderSearch() {
   const toks = q.split(' '), digits = /^\d+$/.test(q), code = q.replace(/^0+/, '');
   const stores = cmpStores(), withClub = $('club').checked;
   // רק מוצרים שנמכרים לפחות באחד מהסניפים שנבחרו
-  let out = [...P.values()].filter(p => (digits ? p.code.includes(code) : matches(p, toks)) && stores.some(s => p.prices[s.key] != null));
+  let out = [...P.values()].filter(p => (digits || !D.hide?.[p.code]) && (digits ? p.code.includes(code) : matches(p, toks)) && stores.some(s => p.prices[s.key] != null));
   const cnt = {}; for (const p of out) cnt[p.cat] = (cnt[p.cat] || 0) + 1;
   if (qCat !== 'all' && !cnt[qCat]) qCat = 'all';
   const cats = Object.entries(D.categories).filter(([k]) => cnt[k]).sort((a, b) => cnt[b[0]] - cnt[a[0]]);
@@ -405,7 +406,7 @@ function renderSearch() {
   $('reshint').hidden = out.length > 0;
   if (!out.length) $('reshint').textContent = bSel.size ? 'לא נמצא מוצר בסניפים שבחרת. נסה מילה אחרת או הוסף סניף.' : 'לא נמצא מוצר. נסה מילה אחרת או ברקוד.';
   $('res').innerHTML = out.slice(0, qShown).map(p => `<li>
-    ${pic(p.code)}<div><div class="nm">${esc(p.name)}</div><div class="muted">${sizeText(p)}${esc(p.mfr)}${p.mfr ? ' · ' : ''}ברקוד ${esc(p.code)}${p.w ? ' · שקיל (מחיר לק"ג)' : ''}${p.it ? '' : ' · קוד פנימי של הרשת'}${kspOk(p) ? ' · ' + kspLink(p.code) : ''}</div></div>
+    ${pic(p.code)}<div><div class="nm">${esc(p.name)}</div><div class="muted">${sizeText(p)}${esc(p.mfr)}${p.mfr ? ' · ' : ''}${D.alias?.[p.code] ? 'ברקוד שונה בכל רשת' : 'ברקוד ' + esc(p.code)}${p.w ? ' · שקיל (מחיר לק"ג)' : ''}${p.it || D.alias?.[p.code] ? '' : ' · קוד פנימי של הרשת'}${kspOk(p) ? ' · ' + kspLink(p.code) : ''}</div></div>
     <button class="pri" data-add="${esc(p.code)}">${basket[p.code] ? 'בסל ✓' : 'הוספה'}</button>
     <div class="pr">${priceChips(p.code)}</div></li>`).join('');
   $('qmore').hidden = out.length <= qShown;
@@ -432,6 +433,35 @@ function pickStore(k) {
   qShown = 40; hideTip(); renderBasket(); renderSearch();
 }
 
+// המבצע של מוצר בסל, בסניף שלפיו מחושב הסכום. אם אין שם מבצע, מבצע מסניף אחר בהשוואה
+function offerHint(c, store, cs, withClub) {
+  const list = s => {
+    const reg = P.get(c)?.prices[s.key]; if (reg == null) return [];
+    return (PI[s.key].get(c) || []).map(p => ({ p, s, reg, r: rule(p, c, reg, true) })).filter(o => o.r)
+      .map(o => ({ ...o, ok: !o.p.k && !(o.p.mp > 0) && (!o.p.c || withClub), u: o.r.total / o.r.qty }))
+      .sort((a, b) => b.ok - a.ok || a.u - b.u);
+  };
+  const qty = +basket[c] || 0, here = list(store), used = costFor(c, store.key, qty, withClub);
+  const o = here.find(x => x.p === used?.promo) || here[0]
+    || cs.filter(s => s !== store).flatMap(list).filter(x => x.ok).sort((a, b) => a.u - b.u)[0];
+  if (!o) {
+    const p = (PI[store.key].get(c) || []).find(x => !x.k && !(x.mp > 0) && !(x.n > 100));  // מבצע שהרשת לא פרסמה לו מחיר. בלי הטבות על כל החנות
+    return p ? `<b>מבצע ב${esc(store.name)}:</b> ${esc(p.d)}${offerTags(p)}` : '';
+  }
+  const { p, r } = o, kg = P.get(c).w, n = r.qty, num = x => +x.toFixed(2);
+  const what = r.w ? `${money(r.total)} לק"ג${r.min > 0.1 ? ` בקנייה של ${num(r.min)} ק"ג ומעלה` : ''}` : n === 1 ? `${money(r.total)} במקום ${money(o.reg)}` : `${n} ב-${money(r.total)}`;
+  const head = `<b>מבצע ב${esc(o.s.name)}:</b> ${what}${offerTags(p)}${p.mp > 0 ? ` · בקנייה מעל ${money(p.mp)}` : ''}${r.xq > 0 ? ` · עד ${num(r.xq)} ${kg ? 'ק"ג' : "יח'"}` : ''}${p.e ? ` · עד ${esc(dm(p.e))}` : ''}`;
+  if (o.s !== store || !o.ok) return head;
+  const btn = (to, t) => `<button class="ksp low" data-setq="${esc(c)}|${num(to)}">${t}</button>`;
+  if (r.w) return head + (qty < r.min ? `<div>חסרים ${num(r.min - qty)} ק"ג למבצע ${btn(r.min, `להוסיף ${num(r.min - qty)} ק"ג`)}</div>` : ' <span class="yes">✓ נכלל במחיר</span>');
+  const max = r.xq > 0 ? Math.floor(r.xq / n) : Infinity, sets = Math.min(Math.floor(qty / n), max), rest = num(qty - sets * n), now = used.cost;
+  if (!rest) return head + ' <span class="yes">✓ נכלל במחיר</span>';
+  const drop = sets ? btn(sets * n, `להוריד ${rest}, יחד ${money(sets * r.total)}`) : '';
+  if (sets >= max) return `${head}<div>${rest} מעבר למבצע, במחיר רגיל ${drop}</div>`;
+  const need = num(n - rest), then = (sets + 1) * r.total;
+  return `${head}<div>${sets ? `${rest} מעבר למבצע.` : `יש לך ${num(qty)}, חסר ${need} למבצע.`} עכשיו ${money(now)}. <span class="row">${btn(qty + need, `להוסיף ${need}, יחד ${money(then)}`)}${drop}</span></div>`;
+}
+
 function renderBasket() {
   const all = Object.keys(basket), codes = all.filter(c => P.has(c));  // מוצר שאין היום באף סניף נשאר בסל, בלי מחיר
   // באפור: הרשימה הקבועה, מה שנשמר לפעם הבאה, ומה שהורד מהקנייה הזו
@@ -446,7 +476,8 @@ function renderBasket() {
     if (!basket[c]) return `<span class="offc"><button class="offb" id="bo-${id}" data-on="${id}" aria-label="להוסיף לסל: ${esc(nameOf(c))}"><i>${STAPLE.get(c)?.i || ICON[catOf(c)] || '🛒'}</i>${esc(STAPLE.get(c)?.n || nameOf(c))}</button><button class="rmb" data-rm="${id}" aria-label="למחוק מהרשימה: ${esc(nameOf(c))}">✕</button></span>`;
     return `<div class="bitem${m.g ? ' got' : ''}"><button class="chk" id="bc-${id}" data-got="${id}" aria-pressed="${!!m.g}" aria-label="נלקח: ${esc(nameOf(c))}">✓</button>
     ${p ? pic(c) : '<span class="pic"></span>'}<div><div class="nm">${esc(nameOf(c))}</div>
-      <div class="muted">${m.g ? 'בעגלה' + (m.by ? ' · ' + esc(m.by) : '') : p ? esc(c) + (p.w ? ' · כמות בק"ג' : '') : 'אין כרגע מחיר באף סניף'}</div>
+      <div class="muted">${m.g ? 'בעגלה' + (m.by ? ' · ' + esc(m.by) : '') : p ? (D.alias?.[c] ? 'קוד שונה בכל רשת' : esc(c)) + (p.w ? ' · כמות בק"ג' : '') : 'אין כרגע מחיר באף סניף'}</div>
+      <div class="offer" data-offer="${id}" hidden></div>
       <div class="row"><div class="qty"><button data-dec="${id}" aria-label="פחות">−</button><input type="number" min="0" step="${p?.w ? '0.1' : '1'}" value="${esc(basket[c])}" data-q="${id}" id="bq-${id}" aria-label="כמות"><button data-inc="${id}" aria-label="יותר">+</button></div>
       ${kspOk(p) ? `<button class="ksp" id="bk-${id}" data-ksp="${id}">KSP ${money(kspPrice(c))}</button>${kspLink(c)}` : ''}
       ${STAPLE.has(c) ? '' : `<button class="ksp${m.f ? ' on' : ''}" id="bf-${id}" data-fix="${id}" aria-pressed="${!!m.f}">${m.f ? '★ נשמר לפעם הבאה' : '☆ שמור לפעם הבאה'}</button>`}<button class="ksp" data-offb="${id}" aria-label="להוריד מהסל: ${esc(nameOf(c))}">הורדה מהסל</button></div></div></div>`;
@@ -476,6 +507,7 @@ function renderBasket() {
   const metric = full.length ? 'sum' : 'common';
   const win = pool.reduce((a, b) => b[metric] < a[metric] ? b : a);
   const sorted = [...pool].sort((a, b) => a[metric] - b[metric]);
+  for (const el of $('blist').querySelectorAll('[data-offer]')) { const h = offerHint(el.dataset.offer, win.s, cs, withClub); el.innerHTML = h; el.hidden = !h; }
   const save = sorted.length > 1 ? sorted[sorted.length - 1][metric] - win[metric] : 0;
   const one = cs.length === 1;
   $('verdict').textContent = one ? `הסל ב${win.s.name}: ${money(win.sum)}` : `הכי זול: ${win.s.name}, ${money(win[metric])}`;
@@ -731,6 +763,7 @@ document.addEventListener('click', e => {
   if (b.dataset.inc) setQty(b.dataset.inc, (+basket[b.dataset.inc] || 0) + 1);
   if (b.dataset.rm) { touch(b.dataset.rm, { q: 0, g: 0, x: 1 }); changed(); }
   if (b.dataset.offb) setQty(b.dataset.offb, 0);
+  if (b.dataset.setq) { const [c, n] = b.dataset.setq.split('|'); setQty(c, +n); }
   if (b.dataset.fix) { touch(b.dataset.fix, { f: bm[b.dataset.fix]?.f ? 0 : 1 }); changed(); }
   if (b.dataset.on) setQty(b.dataset.on, bm[b.dataset.on]?.l || 1);
   if (b.dataset.got) { const c = b.dataset.got, g = bm[c]?.g ? 0 : 1; touch(c, { g, by: g ? store.get('pc_me') || '' : '' }); changed(); }
@@ -741,7 +774,7 @@ document.addEventListener('click', e => {
   if (b.dataset.qcat) { qCat = b.dataset.qcat; qShown = 40; renderSearch(); $('qcats').querySelector('[aria-pressed=true]')?.focus(); }
   if (b.dataset.bs) pickStore(b.dataset.bs);
   if (b.dataset.cat) { pCat = b.dataset.cat; pShown = 60; renderPromos(); $('pcats').querySelector('[aria-pressed=true]')?.focus(); }
-  if (b.dataset.addp) { const [k, id, code] = b.dataset.addp.split('|'); const p = (D.promos[k] || []).find(x => String(x.id) === id); if (p) { const n = Math.max(1, terms(p, code)[0] || 1); setQty(code, Math.max(+basket[code] || 0, n)); b.textContent = 'נוסף ✓'; } }
+  if (b.dataset.addp) { const [k, id, code] = b.dataset.addp.split('|'); const p = (D.promos[k] || []).find(x => String(x.id) === id); if (p) { const n = Math.max(1, terms(p, code)[0] || 1), c = D.hide?.[code] || code; setQty(c, Math.max(+basket[c] || 0, n)); b.textContent = 'נוסף ✓'; } }
 });
 document.addEventListener('change', e => { const c = e.target.dataset?.q; if (c) setQty(c, +e.target.value || 0); });
 
