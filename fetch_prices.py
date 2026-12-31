@@ -741,9 +741,29 @@ def build(results: dict, today: str) -> dict:
     }
 
 
+LAST_URL = "https://oados112.github.io/supermarket-prices/last.json"
+
+
+def remember_last(data: dict) -> None:
+    """שומר לכל סניף מתי הצליח לאחרונה. הרשימה הקודמת נקראת מהאתר, כי בריצה ב-GitHub אין היסטוריה."""
+    last = {}
+    try:
+        r = requests.get(LAST_URL, timeout=15)
+        last = r.json() if r.ok else {}
+    except (requests.RequestException, ValueError):
+        log.warning("רשימת העדכונים הקודמת לא נקראה")
+    for s in data["stores"]:
+        if s["ok"]:
+            last[s["key"]] = s["files"]["PriceFull"]["ts"]
+        elif last.get(s["key"]):
+            s["last"] = last[s["key"]]
+    (DATA_DIR / "last.json").write_text(json.dumps(last), encoding="utf-8")
+
+
 def write_outputs(data: dict, public: bool = False) -> None:
     DATA_DIR.mkdir(exist_ok=True)
     OUT_DIR.mkdir(exist_ok=True)
+    remember_last(data)
     js = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     (DATA_DIR / "latest.json").write_text(js, encoding="utf-8")
     with gzip.open(DATA_DIR / "latest.json.gz", "wt", encoding="utf-8") as g:

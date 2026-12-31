@@ -5,3 +5,4 @@ data/latest.json.gz
 run_log.txt
 site_password.txt
 __pycache__/
+data/last.json

@@ -297,11 +297,13 @@ function load(data) {
   for (const s of [...ST, ...SO]) { const m = new Map(); for (const p of (D.promos[s.key] || [])) for (const c of p.i) { if (!m.has(c)) m.set(c, []); m.get(c).push(p); }
     for (const [v, by] of Object.entries(D.alias || {})) if (m.has(by[s.key])) { m.set(v, m.get(by[s.key])); for (const p of m.get(v)) (p.a ??= {})[v] = p.i.indexOf(by[s.key]); }  // מוצר כללי מקבל את המבצעים של המוצר האמיתי בסניף
     PI[s.key] = m; }
-  const fmt = ts => ts ? `${ts.slice(6,8)}/${ts.slice(4,6)}` : '';
-  $('chips').innerHTML = D.stores.map(s => s.ok
-    ? `<span class="chip">${esc(s.name)} · ${esc(s.items)} מוצרים · ${esc(s.promos)} מבצעים · קובץ מ-${esc(fmt(s.files?.PriceFull?.ts))}</span>`
-    : `<span class="chip bad">${esc(s.name)}: לא נמשך השבוע</span>`).join('');
-  $('sub').textContent = `עודכן ${new Date(D.generated).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })} · ${D.products.length.toLocaleString('he-IL')} מוצרים`;
+  // רק סניפים שלא התעדכנו הפעם: נכשלו, או שהקובץ שלהם מיום קודם
+  const day = x => String(x || '').replace(/\D/g, '').slice(0, 8).replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3'), late = D.stores.filter(s => !s.ok || day(s.files?.PriceFull?.ts) < day(D.generated));
+  $('chips').innerHTML = late.map(s => {
+    const t = s.ok ? s.files.PriceFull.ts : s.last;
+    return `<span class="chip bad">${esc(s.name)}: ${s.ok ? 'מחירים מ-' + esc(dm(day(t))) : 'לא התעדכן' + (t ? ', עודכן לאחרונה ב-' + esc(dm(day(t))) : '')}</span>`;
+  }).join('');
+  $('sub').textContent = `עודכן ${new Date(D.generated).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })}`;
   $('foot').innerHTML = 'מקור: קבצי שקיפות המחירים שהרשתות מפרסמות לפי חוק. מחיר המבצע מחושב בקירוב: מבצע "X ב-Y" מחושב כאילו קונים רק את המוצר הזה, גם כשאפשר לערבב מוצרים; מבצעים עם סכום קנייה מינימלי, קנה-קבל, מוצר מתנה וקופונים אישיים לא נכללים בחישוב הסל. כדאי לבדוק בקופה. הקטגוריות נקבעות אוטומטית לפי שם המוצר ועלולות לטעות. תמונות: ' + 'רמי לוי ו-' + '<a href="https://world.openfoodfacts.org" rel="noreferrer" target="_blank">Open Food Facts</a>, ברישיון CC BY-SA.' + (D.public ? ' <a href="https://github.com/oados112/supermarket-prices/actions/workflows/update.yml" rel="noreferrer" target="_blank">עדכון מחירים</a> (לבעל הדף).' : '');
   $('pstores').innerHTML = [['all','כל הסניפים'], ...ST.map(s => [s.key, s.name])].map(([k,n]) => `<button data-k="${esc(k)}" aria-pressed="${k===pFilter}">${esc(n)}</button>`).join('');
   bSel = new Set([...bSel].filter(k => [...ST, ...SO].some(s => s.key === k)));
