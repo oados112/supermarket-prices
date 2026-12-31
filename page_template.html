@@ -52,7 +52,15 @@ button.pri{background:var(--sig);border-color:var(--sig);color:#fff}
 .tag.club{color:var(--warn);border-color:var(--warn)}
 .panel{background:var(--mist);border-radius:16px;padding:18px}
 .panel h2{font-size:24px;margin-bottom:10px}
-.bitem{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.bitem{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.bgrp{font-size:15px;margin:16px 0 0;color:var(--sig)}
+.chk{width:44px;padding:0;border-radius:50%;font-size:20px;color:transparent}.chk[aria-pressed=true]{background:var(--sig);border-color:var(--sig);color:#fff}
+.bitem.got .nm{text-decoration:line-through;opacity:.6}
+.bitem .row{margin-top:6px}.bitem .ksp{min-height:38px;padding:0 10px;font-size:14px}.ksp.low{border-color:var(--sig);color:var(--sig)}
+.bitem.off{grid-template-columns:minmax(0,1fr) auto;padding:4px 0}
+.offb{display:flex;align-items:center;gap:10px;text-align:start;border:0;background:none;padding:4px 0;font-weight:400;width:100%}.offb>*{opacity:.5;filter:grayscale(1)}.offb:hover>*{opacity:.8}
+.rmb{border:0;background:none;color:var(--mute);min-width:44px;padding:0}
+#navsum{margin-inline-start:auto;align-self:center;text-align:end;line-height:1.2;font-size:13px;color:var(--mute)}#navsum b{display:block;font-size:19px;color:var(--ink)}
 .qty{display:flex;align-items:center;gap:4px}
 .qty button{min-width:44px;padding:0}
 .qty input{width:70px;text-align:center;padding:8px}
@@ -96,6 +104,7 @@ button.pri{background:var(--sig);border-color:var(--sig);color:#fff}
 <nav><div class="wrap">
   <a href="#basket" id="tab-basket">סל קניות</a>
   <a href="#promos" id="tab-promos">מבצעים</a>
+  <div id="navsum" hidden></div>
 </div></nav>
 <main><div class="wrap">
 
@@ -139,10 +148,12 @@ button.pri{background:var(--sig);border-color:var(--sig);color:#fff}
         <p class="muted" id="vnote"></p>
         <div class="bars" id="bars"></div>
         <p class="muted" id="missing"></p>
+        <p class="muted" id="kspsum"></p>
       </div>
-      <div class="row" style="margin-top:10px"><button id="clear" hidden>רוקן סל</button></div>
+      <div class="row" style="margin-top:10px"><button id="clear" hidden>נקה עגלה</button></div>
       <div class="sync">
         <p class="muted" id="syncmsg" role="status"></p>
+        <div class="row" style="margin-bottom:8px"><label for="me" class="muted">השם שלי, כדי לדעת מי לקח כל פריט</label><input type="search" id="me" maxlength="20" autocomplete="off" style="flex:1 1 120px"></div>
         <div class="row" id="syncon" hidden><button id="syncnow">סנכרון עכשיו</button><button id="syncoff">ניתוק המכשיר הזה</button></div>
         <details id="syncset"><summary>שמירת הסל ב-GitHub</summary>
           <p class="muted">פעם אחת בכל מכשיר: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">יוצרים קוד גישה ב-GitHub</a>, רק למאגר supermarket-basket ורק עם הרשאת Contents: Read and write, ומדביקים אותו כאן. הקוד נשמר בדפדפן הזה בלבד.</p>
@@ -377,12 +388,20 @@ function renderSearch() {
   $('reshint').hidden = out.length > 0;
   if (!out.length) $('reshint').textContent = bSel.size ? 'לא נמצא מוצר בסניפים שבחרת. נסה מילה אחרת או הוסף סניף.' : 'לא נמצא מוצר. נסה מילה אחרת או ברקוד.';
   $('res').innerHTML = out.slice(0, qShown).map(p => `<li>
-    ${pic(p.code)}<div><div class="nm">${esc(p.name)}</div><div class="muted">${sizeText(p)}${esc(p.mfr)}${p.mfr ? ' · ' : ''}ברקוד ${esc(p.code)}${p.w ? ' · שקיל (מחיר לק"ג)' : ''}${p.it ? '' : ' · קוד פנימי של הרשת'}</div></div>
+    ${pic(p.code)}<div><div class="nm">${esc(p.name)}</div><div class="muted">${sizeText(p)}${esc(p.mfr)}${p.mfr ? ' · ' : ''}ברקוד ${esc(p.code)}${p.w ? ' · שקיל (מחיר לק"ג)' : ''}${p.it ? '' : ' · קוד פנימי של הרשת'}${kspOk(p) ? ' · ' + kspLink(p.code) : ''}</div></div>
     <button class="pri" data-add="${esc(p.code)}">${basket[p.code] ? 'בסל ✓' : 'הוספה'}</button>
     <div class="pr">${priceChips(p.code)}</div></li>`).join('');
   $('qmore').hidden = out.length <= qShown;
 }
 
+// KSP חוסמת משיכה אוטומטית. לכן: קישור לחיפוש לפי ברקוד, ומחיר שהמשתמש רשם
+const kspOk = p => p && p.it && /^\d{8,14}$/.test(p.code) && !['dairy', 'meat', 'produce', 'bakery', 'frozen', 'tobacco'].includes(p.cat);
+const kspLink = c => `<a class="muted" href="https://ksp.co.il/web/cat/?search=${encodeURIComponent(c)}" target="_blank" rel="noreferrer">חיפוש ב-KSP ↗</a>`;
+// אומדן למוצר שאין בסניף: החציון בסניפים האחרים
+function estimate(c, withClub) {
+  const v = ST.map(s => costFor(c, s.key, +basket[c] || 0, withClub)?.cost).filter(x => x != null).sort((a, b) => a - b), h = v.length >> 1;
+  return v.length ? (v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2) : 0;
+}
 function renderStorePick() {
   $('bstores').innerHTML = [['all', 'כל הסניפים'], ...ST.map(s => [s.key, s.name])]
     .map(([k, n]) => `<button data-bs="${esc(k)}" aria-pressed="${k === 'all' ? !bSel.size : bSel.has(k)}">${esc(n)}</button>`).join('');
@@ -397,24 +416,35 @@ function pickStore(k) {
 
 function renderBasket() {
   const all = Object.keys(basket), codes = all.filter(c => P.has(c));  // מוצר שאין היום באף סניף נשאר בסל, בלי מחיר
+  const off = Object.keys(bm).filter(c => !(bm[c].q > 0) && !bm[c].x && (bm[c].n || P.has(c)));  // פריטים קבועים שלא בקנייה הזו
+  const focus = document.activeElement?.id;
   $('clear').hidden = !all.length;
-  $('bempty').hidden = all.length > 0; $('bsum').hidden = !codes.length;
-  $('blist').innerHTML = codes.map(c => { const p = P.get(c); return `<div class="bitem">
-    ${pic(c)}<div><div class="nm">${esc(p.name)}</div><div class="muted">${esc(p.code)}${p.w ? ' · כמות בק"ג' : ''}</div></div>
-    <div class="qty"><button data-dec="${esc(c)}" aria-label="פחות">−</button><input type="number" min="0" step="${p.w ? '0.1' : '1'}" value="${esc(basket[c])}" data-q="${esc(c)}" id="bq-${esc(c)}" aria-label="כמות"><button data-inc="${esc(c)}" aria-label="יותר">+</button></div></div>`; }).join('') + all.filter(c => !P.has(c)).map(c => `<div class="bitem">
-    <span class="pic"></span><div><div class="nm">${esc(bm[c]?.n || c)}</div><div class="muted">אין כרגע מחיר באף סניף · כמות ${esc(basket[c])}</div></div>
-    <div class="qty"><button data-rm="${esc(c)}">הסר</button></div></div>`).join('');
+  $('bempty').hidden = all.length + off.length > 0; $('bsum').hidden = !codes.length; $('navsum').hidden = !codes.length;
+  const nameOf = c => P.get(c)?.name || bm[c]?.n || c, catOf = c => P.get(c)?.cat || 'other';
+  const rank = c => basket[c] ? (bm[c]?.g ? 1 : 0) : 2;
+  const line = c => {
+    const p = P.get(c), m = bm[c] || {}, id = esc(c);
+    if (!basket[c]) return `<div class="bitem off"><button class="offb" id="bo-${id}" data-on="${id}" aria-label="להחזיר לרשימה: ${esc(nameOf(c))}">${p ? pic(c) : '<span class="pic"></span>'}<span class="nm">${esc(nameOf(c))}</span></button><button class="rmb" data-rm="${id}" aria-label="למחוק מהרשימה: ${esc(nameOf(c))}">✕</button></div>`;
+    return `<div class="bitem${m.g ? ' got' : ''}"><button class="chk" id="bc-${id}" data-got="${id}" aria-pressed="${!!m.g}" aria-label="נלקח: ${esc(nameOf(c))}">✓</button>
+    ${p ? pic(c) : '<span class="pic"></span>'}<div><div class="nm">${esc(nameOf(c))}</div>
+      <div class="muted">${m.g ? 'בעגלה' + (m.by ? ' · ' + esc(m.by) : '') : p ? esc(c) + (p.w ? ' · כמות בק"ג' : '') : 'אין כרגע מחיר באף סניף'}</div>
+      <div class="row"><div class="qty"><button data-dec="${id}" aria-label="פחות">−</button><input type="number" min="0" step="${p?.w ? '0.1' : '1'}" value="${esc(basket[c])}" data-q="${id}" id="bq-${id}" aria-label="כמות"><button data-inc="${id}" aria-label="יותר">+</button></div>
+      ${kspOk(p) ? `<button class="ksp" id="bk-${id}" data-ksp="${id}">${m.k ? `KSP ${money(m.k)}` : 'מחיר KSP'}</button>${kspLink(c)}` : ''}</div></div></div>`;
+  };
+  const cats = {}; for (const c of [...all, ...off]) (cats[catOf(c)] ??= []).push(c);
+  $('blist').innerHTML = Object.keys(D.categories).filter(k => cats[k]).map(k => `<h3 class="bgrp">${esc(D.categories[k])}</h3>` + cats[k].sort((a, b) => rank(a) - rank(b)).map(line).join('')).join('');
+  if (focus && $('blist').contains($(focus))) $(focus).focus({ preventScroll: true });
   if (!codes.length) return;
   const withClub = $('club').checked, cs = cmpStores();
   const tot = cs.map(s => {
-    let sum = 0, common = 0, miss = [], promos = 0;
+    let sum = 0, est = 0, common = 0, miss = [], promos = 0;
     for (const c of codes) {
       const r = costFor(c, s.key, +basket[c] || 0, withClub);
-      if (!r) { miss.push(P.get(c).name); continue; }
+      if (!r) { miss.push(P.get(c).name); est += estimate(c, withClub); continue; }
       sum += r.cost; if (r.promo) promos++;
       if (cs.every(o => P.get(c).prices[o.key] != null)) common += r.cost;
     }
-    return { s, sum, common, miss, promos };
+    return { s, sum, est, common, miss, promos };
   });
   const allCommon = codes.filter(c => cs.every(o => P.get(c).prices[o.key] != null)).length;
   const full = tot.filter(t => !t.miss.length);
@@ -428,10 +458,15 @@ function renderBasket() {
   $('vnote').textContent = one ? (win.promos ? `כולל ${win.promos} מבצעים.` : 'בלי מבצעים.') : full.length
     ? `חוסך ${money(save)} לעומת היקר מבין הסניפים שיש בהם את כל הסל.${win.promos ? ` כולל ${win.promos} מבצעים.` : ''}`
     : `אין סניף שיש בו את כל המוצרים, אז ההשוואה היא על ${allCommon} מוצרים שיש בכולם.`;
+  $('navsum').innerHTML = `<b>${win.est ? '≈ ' : ''}${money(win.sum + win.est)}</b>${esc(win.s.name)}`;
+  const ks = codes.filter(c => bm[c]?.k && kspOk(P.get(c))).map(c => ({ c, d: (costFor(c, win.s.key, +basket[c], withClub)?.cost ?? estimate(c, withClub)) - bm[c].k * basket[c] }));
+  const low = ks.filter(x => x.d > 0.005);
+  for (const x of low) $('bk-' + x.c)?.classList.add('low');
+  $('kspsum').textContent = !ks.length ? '' : low.length ? `זול יותר ב-KSP לעומת ${win.s.name}: ${low.map(x => `${P.get(x.c).name} (${money(x.d)})`).join(', ')}. סך הכול ${money(low.reduce((a, x) => a + x.d, 0))}, לפני משלוח.` : `המוצרים שרשמת להם מחיר KSP לא זולים שם יותר מאשר ב${win.s.name}.`;
   const max = Math.max(...tot.map(t => t[metric]), 1);
   $('bars').innerHTML = tot.map(t => `<div class="bar${t === win ? ' win' : ''}"><span>${esc(t.s.name)}${t.miss.length && metric === 'sum' ? ` <small class="muted">(חסרים ${t.miss.length})</small>` : ''}</span><div class="t"><i style="width:${(t[metric] / max * 100).toFixed(1)}%"></i></div><b>${money(t[metric])}</b></div>`).join('');
   const m = tot.filter(t => t.miss.length).map(t => `${t.s.name}: חסרים ${t.miss.length} (${t.miss.slice(0,3).join(', ')}${t.miss.length > 3 ? '…' : ''})`);
-  $('missing').textContent = m.length ? 'מוצרים שלא נמצאו: ' + m.join(' · ') + '. הסכום בסניף כזה לא כולל אותם.' : one ? 'כל המוצרים נמצאו בסניף.' : cs.length < ST.length ? 'כל המוצרים נמצאו בכל הסניפים שנבחרו.' : 'כל המוצרים נמצאו בכל הסניפים.';
+  $('missing').textContent = (win.est ? `הסכום בראש הדף כולל אומדן של ${money(win.est)} למוצרים שחסרים ב${win.s.name}, לפי הסניפים האחרים. ` : '') + (m.length ? 'מוצרים שלא נמצאו: ' + m.join(' · ') + '. הסכום בסניף כזה לא כולל אותם.' : one ? 'כל המוצרים נמצאו בסניף.' : cs.length < ST.length ? 'כל המוצרים נמצאו בכל הסניפים שנבחרו.' : 'כל המוצרים נמצאו בכל הסניפים.');
 }
 
 // כל מוצר מופיע בכרטיס אחד: מוצרים שיש להם בדיוק אותם מבצעים (בכל הסניפים המוצגים) מתאחדים, וכל מבצע הוא שורה.
@@ -523,7 +558,8 @@ let bm = store.get('pc_bmeta_v1') || {}, syncT = 0, syncing = null, again = fals
 for (const c in basket) if (!bm[c]) bm[c] = { q: basket[c], t: 1 };  // סל מלפני הסנכרון
 const token = () => store.get('pc_ghtoken') || '';
 const say = m => { $('syncmsg').textContent = m; };
-function touch(c, q) { bm[c] = { q, t: Math.max(Date.now(), (bm[c]?.t || 0) + 1), n: P.get(c)?.name || bm[c]?.n || '' }; }
+// q כמות (0 = אפור), l הכמות האחרונה, g נלקח, by מי לקח, x נמחק מהרשימה, k מחיר KSP
+function touch(c, v) { const m = bm[c] || {}; bm[c] = { ...m, ...v, t: Math.max(Date.now(), (m.t || 0) + 1), n: P.get(c)?.name || m.n || '' }; }
 function saveLocal() {
   const old = basket; basket = {};
   for (const c of Object.keys(old)) if (bm[c]?.q > 0) basket[c] = bm[c].q;
@@ -531,14 +567,16 @@ function saveLocal() {
   store.set('pc_basket_v1', basket); store.set('pc_bmeta_v1', bm);
 }
 function changed() { saveLocal(); renderBasket(); renderSearch(); if (token()) { say('שומר…'); clearTimeout(syncT); syncT = setTimeout(sync, 800); } }
-function setQty(c, q) { touch(c, Math.max(0, Math.round(q * 10) / 10)); changed(); }
+function setQty(c, q) { q = Math.max(0, Math.round(q * 10) / 10); touch(c, q ? { q, l: q, x: 0 } : { q: 0, g: 0, by: '' }); changed(); }
 
 // מכניס ל-bm את מה שחדש יותר בענן. מחזיר [השתנה כאן, צריך להעלות]
 function merge(items) {
   let here = false, up = false;
   for (const [c, r] of Object.entries(items || {})) {
     if (!/^\d{1,20}$/.test(c) || !(r?.q >= 0) || !(r.t > 0)) continue;
-    if (!bm[c] || r.t > bm[c].t) { if ((bm[c]?.q || 0) !== r.q) here = true; bm[c] = { q: +r.q, t: +r.t, n: String(r.n || '') }; }
+    if (bm[c] && r.t <= bm[c].t) continue;
+    bm[c] = { q: +r.q, t: +r.t, n: String(r.n || ''), l: +r.l || 0, g: r.g ? 1 : 0, by: String(r.by || '').slice(0, 20), x: r.x ? 1 : 0, k: +r.k || 0 };
+    here = true;
   }
   for (const c in bm) if (!items?.[c] || bm[c].t > items[c].t) up = true;
   return [here, up];
@@ -611,8 +649,8 @@ $('psort').addEventListener('change', renderPromos);
 $('pclub').addEventListener('change', renderPromos);
 $('pmore').addEventListener('click', () => { pShown += 60; renderPromos(); });
 $('clear').addEventListener('click', () => {
-  if (!confirm(token() ? 'לרוקן את הסל בכל המכשירים?' : 'לרוקן את הסל?')) return;
-  for (const c in basket) touch(c, 0);
+  if (!confirm('לנקות את העגלה' + (token() ? ' בכל המכשירים' : '') + '? הפריטים יחזרו לאפור ולא יימחקו.')) return;
+  for (const c in basket) touch(c, { q: 0, g: 0, by: '' });
   changed();
 });
 $('syncform').addEventListener('submit', e => { e.preventDefault(); const t = $('synctok').value.trim(); if (!t) return;
@@ -621,6 +659,10 @@ $('syncnow').addEventListener('click', () => { say('מסנכרן…'); sync(); }
 $('syncoff').addEventListener('click', () => { clearTimeout(syncT); try { localStorage.removeItem('pc_ghtoken'); } catch {} syncUI(); });
 document.addEventListener('visibilitychange', () => sync());  // גם כשחוזרים לדף וגם כשיוצאים ממנו
 addEventListener('online', () => sync());
+// כשהדף פתוח בודקים כל 20 שניות אם מישהו אחר שינה את הרשימה, אבל לא באמצע הקלדת כמות
+setInterval(() => { if (D && token() && !document.hidden && !document.activeElement?.matches?.('#blist input')) sync(); }, 20000);
+$('me').value = store.get('pc_me') || '';
+$('me').addEventListener('change', () => store.set('pc_me', $('me').value.trim()));
 $('file').addEventListener('change', e => e.target.files[0] && readFile(e.target.files[0]));
 $('drop').addEventListener('dragover', e => e.preventDefault());
 $('drop').addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) readFile(f); });
@@ -628,7 +670,11 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.add) setQty(b.dataset.add, (basket[b.dataset.add] || 0) + (P.get(b.dataset.add).w ? 1 : 1));
   if (b.dataset.inc) setQty(b.dataset.inc, (+basket[b.dataset.inc] || 0) + 1);
-  if (b.dataset.rm) setQty(b.dataset.rm, 0);
+  if (b.dataset.rm) { touch(b.dataset.rm, { q: 0, g: 0, x: 1 }); changed(); }
+  if (b.dataset.on) setQty(b.dataset.on, bm[b.dataset.on]?.l || 1);
+  if (b.dataset.got) { const c = b.dataset.got, g = bm[c]?.g ? 0 : 1; touch(c, { g, by: g ? store.get('pc_me') || '' : '' }); changed(); }
+  if (b.dataset.ksp) { const c = b.dataset.ksp, v = prompt(`כמה עולה ב-KSP ליחידה אחת?\n${P.get(c).name}\n(ריק = למחוק)`, bm[c]?.k || '');
+    if (v !== null) { const k = +v.replace(/[₪\s]/g, '').replace(',', '.'); if (k >= 0 && k < 1e5) { touch(c, { k: Math.round(k * 100) / 100 }); changed(); } } }
   if (b.dataset.dec) setQty(b.dataset.dec, (+basket[b.dataset.dec] || 0) - 1);
   if (b.dataset.k) { pFilter = b.dataset.k; store.set('pc_pfilter', pFilter); pShown = 60; document.querySelectorAll('#pstores button').forEach(x => x.setAttribute('aria-pressed', x === b)); renderPromos(); }
   if (b.dataset.qcat) { qCat = b.dataset.qcat; qShown = 40; renderSearch(); $('qcats').querySelector('[aria-pressed=true]')?.focus(); }
