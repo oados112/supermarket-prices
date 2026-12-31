@@ -25,7 +25,7 @@ jobs:
           python-version: "3.11"
       - run: pip install requests cryptography
       # קרפור וויקטורי חסומות מחוץ לישראל, ולכן נקראות מהקבצים האחרונים שהמחשב העלה
-      - run: python fetch_prices.py --public --saved-dir raw_saved --saved carrefour carrefour_lod victory
+      - run: python fetch_prices.py --public --saved-dir raw_saved --saved carrefour carrefour_lod victory carrefour_online victory_online
         env:
           SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
       - run: python publish.py page

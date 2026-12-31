@@ -12,6 +12,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = "oados112/supermarket-prices"
 BLOCKED = ("carrefour", "carrefour_lod", "victory")  # לא עונות לשרתים של GitHub
+BLOCKED_ONLINE = ("carrefour_online", "victory_online")
 
 
 def push(branch: str, files: dict) -> None:
@@ -41,7 +42,8 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8")
     stores = {s["key"]: s for s in json.loads((HERE / "data/latest.json").read_text(encoding="utf-8"))["stores"]}
     if "page" in sys.argv:
-        if sum(s["ok"] for s in stores.values()) < len(stores) - 2:
+        branches = [s for s in stores.values() if not s.get("online")]
+        if sum(s["ok"] for s in branches) < len(branches) - 2:
             sys.exit("יותר משני סניפים נכשלו, הדף הקודם נשאר באוויר")
         if "const LOCKED = {" not in (HERE / "out/site/index.html").read_text(encoding="utf-8"):
             sys.exit("הדף לא נעול בסיסמה, ולכן לא הועלה")
@@ -49,7 +51,7 @@ def main() -> None:
     if "files" in sys.argv:
         if not all(stores[k]["ok"] for k in BLOCKED):
             sys.exit("אחד הסניפים החסומים נכשל, הקבצים הקודמים נשארים")
-        names = [f["name"] for k in BLOCKED for f in stores[k]["files"].values()]
+        names = [f["name"] for k in BLOCKED + BLOCKED_ONLINE if stores[k]["ok"] for f in stores[k]["files"].values()]
         push("chain-files", {n: HERE / "raw" / n for n in names if (HERE / "raw" / n).exists()})
 
 

@@ -32,6 +32,7 @@ from urllib.parse import urljoin
 import xml.etree.ElementTree as ET
 
 import categories
+import staples
 import images
 
 try:
@@ -148,6 +149,14 @@ STORES = [
         "store_id": "054",              # "ת"א - אחד העם" בקובץ הסניפים. 008 הוא "אחד העם 19", סניף אחר
         "store_match": ["ת\"א - אחד העם"],
     },
+    # אתרי האונליין של הרשתות מפורסמים כסניפים לכל דבר. נשמרים מהם רק מוצרים שיש גם בסניף רגיל
+    # רמי לוי לא מפרסמים קובץ מחירים לאתר שלהם (סניף 039)
+    {"key": "shufersal_online", "name": "שופרסל אונליין", "engine": "shufersal", "chain_id": "7290027600007",
+     "store_id": "413", "store_match": ["ONLINE"], "online": True},
+    {"key": "carrefour_online", "name": "קרפור אונליין", "engine": "publishprice", "base_url": "https://prices.carrefour.co.il/",
+     "chain_id": "7290055700007", "store_id": "471", "store_match": ["אונליין"], "online": True},
+    {"key": "victory_online", "name": "ויקטורי אונליין", "engine": "laib", "chain_id": "7290696200003",
+     "store_id": "097", "store_match": ["אינטרנט"], "online": True},
 ]
 
 log = logging.getLogger("prices")
@@ -661,6 +670,8 @@ def build(results: dict, today: str) -> dict:
         key = cfg["key"]
         res = results.get(key)
         entry = {"key": key, "name": cfg["name"], "ok": bool(res and "error" not in res)}
+        if cfg.get("online"):
+            entry["online"] = 1
         if not entry["ok"]:
             entry["error"] = (res or {}).get("error", "לא נמשך")
             meta_stores.append(entry)
@@ -669,6 +680,8 @@ def build(results: dict, today: str) -> dict:
         entry["store_name"] = res["store"].get("name", "")
         entry["files"] = {k: {"name": v["name"], "ts": v["ts"]} for k, v in res["files"].items()}
         items = parse_prices(parse_xml(res["files"]["PriceFull"]["raw"]))
+        if cfg.get("online"):
+            items = {c: it for c, it in items.items() if c in products}
         promos = merge_promos(parse_promos(parse_xml(res["files"]["PromoFull"]["raw"]), today))
         meta_stores.append(entry)
         for code, it in items.items():
@@ -782,6 +795,8 @@ def main(argv=None) -> int:
             log.error("%s נכשל: %s", cfg["key"], e)
             results[cfg["key"]] = {"error": str(e)[:300]}
     data = build(results, today)
+    staples.add(data)
+    data["ksp"] = json.loads((DATA_DIR / "ksp.json").read_text(encoding="utf-8"))
     images.attach(data, online=not a.from_dir)
     write_outputs(data, a.public)
     ok = [s["key"] for s in data["stores"] if s["ok"]]

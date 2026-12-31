@@ -57,9 +57,13 @@ button.pri{background:var(--sig);border-color:var(--sig);color:#fff}
 .chk{width:44px;padding:0;border-radius:50%;font-size:20px;color:transparent}.chk[aria-pressed=true]{background:var(--sig);border-color:var(--sig);color:#fff}
 .bitem.got .nm{text-decoration:line-through;opacity:.6}
 .bitem .row{margin-top:6px}.bitem .ksp{min-height:38px;padding:0 10px;font-size:14px}.ksp.low{border-color:var(--sig);color:var(--sig)}
-.bitem.off{grid-template-columns:minmax(0,1fr) auto;padding:4px 0}
-.offb{display:flex;align-items:center;gap:10px;text-align:start;border:0;background:none;padding:4px 0;font-weight:400;width:100%}.offb>*{opacity:.5;filter:grayscale(1)}.offb:hover>*{opacity:.8}
-.rmb{border:0;background:none;color:var(--mute);min-width:44px;padding:0}
+.chipsoff{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.offc{display:inline-flex;align-items:center;border:1px dashed var(--line);border-radius:99px;background:var(--card)}
+.offc button{min-height:40px;font-size:15px}.offb{border:0;background:none;font-weight:400;padding:0 14px 0 4px;color:var(--mute);border-radius:99px}.offb i{font-style:normal;filter:grayscale(1);opacity:.6;margin-inline-end:6px}.offb:hover{color:var(--ink)}
+.rmb{border:0;background:none;color:var(--mute);min-width:36px;padding:0;opacity:.6;border-radius:99px}
+.ksp.on{background:var(--sig);border-color:var(--sig);color:#fff}
+.onl{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.onl h3{font-size:18px;margin-bottom:6px}.onl summary{cursor:pointer;font-weight:600;padding:8px 0}
+.lnk{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;text-decoration:none}
 #navsum{margin-inline-start:auto;align-self:center;text-align:end;line-height:1.2;font-size:13px;color:var(--mute)}#navsum b{display:block;font-size:19px;color:var(--ink)}
 .qty{display:flex;align-items:center;gap:4px}
 .qty button{min-width:44px;padding:0}
@@ -149,6 +153,15 @@ button.pri{background:var(--sig);border-color:var(--sig);color:#fff}
         <div class="bars" id="bars"></div>
         <p class="muted" id="missing"></p>
         <p class="muted" id="kspsum"></p>
+        <div class="onl"><h3>הסל באתרי האונליין</h3>
+          <div class="bars" id="obars"></div>
+          <p class="muted" id="onote"></p>
+          <div class="row"><button class="pri" id="rlgo">שליחת הסל לרמי לוי אונליין</button><span id="olinks" class="row"></span></div>
+          <details><summary>איך ממלאים את העגלה ברמי לוי?</summary>
+            <p class="muted"><b>פעם אחת בכל דפדפן:</b> במחשב גוררים את הכפתור הזה לסרגל הסימניות. בטלפון מעתיקים את הקוד, יוצרים סימנייה חדשה בשם "מילוי עגלה" ומדביקים אותו במקום הכתובת.</p>
+            <div class="row"><a class="lnk" id="bmk">מילוי עגלה</a><button id="bmkcopy">העתקת הקוד</button></div>
+            <p class="muted"><b>בכל קנייה:</b> מתחברים קודם לאתר של רמי לוי, חוזרים לכאן ולוחצים "שליחת הסל". בלשונית שנפתחה לוחצים על הסימנייה "מילוי עגלה", והמוצרים נכנסים לעגלה. בסוף בודקים את העגלה ומשלמים באתר שלהם.</p>
+          </details></div>
       </div>
       <div class="row" style="margin-top:10px"><button id="clear" hidden>נקה עגלה</button></div>
       <div class="sync">
@@ -197,10 +210,11 @@ const money = n => '₪' + (Math.round(n * 100) / 100).toFixed(2);
 const store = { get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
                 set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 
-let D = null, P = new Map(), ST = [], PI = {}, basket = store.get('pc_basket_v1') || {};
+let D = null, P = new Map(), ST = [], SO = [], PI = {}, STAPLE = new Map(), basket = store.get('pc_basket_v1') || {};
 let pFilter = store.get('pc_pfilter') || 'all', pShown = 60, pCat = 'all';
 let bSel = new Set(store.get('pc_bstores') || []);  // הסניפים שנבחרו להשוואה בסל. ריק = כולם
-const cmpStores = () => bSel.size ? ST.filter(s => bSel.has(s.key)) : ST;
+// ST סניפים, SO אתרי אונליין. בלי בחירה משווים רק בין הסניפים
+const cmpStores = () => bSel.size ? [...ST, ...SO].filter(s => bSel.has(s.key)) : ST;
 
 // גבינות צהובות שהמילה "צהובה" לא מופיעה בשמן. מוצרלה, חטיפים וגבינות מותכות לא נכללים.
 const YELLOW = /גאוד|עמק|טל העמ|(^| )אדם( |$)|אמנטל|צדר|גלבוע|נעם|נועם|מאסדם|גרוו?יי?ר|קשקבל|קאשקב|מנצגו|דנה?בלו|חצי קשה|קשה למ|גוש חלב|הולנדית|סקנדינבית|פרוסות גבינה 28/;
@@ -273,9 +287,12 @@ function costFor(code, key, qty, withClub) {
 
 function load(data) {
   D = data; P.clear(); PI = {}; groupCache = {};
-  ST = D.stores.filter(s => s.ok);
+  ST = D.stores.filter(s => s.ok && !s.online); SO = D.stores.filter(s => s.ok && s.online);
+  STAPLE = new Map((D.staples || []).map(([c, n, i]) => [c, { n, i }]));
   for (const r of D.products) P.set(r[0], { code:r[0], name:r[1], mfr:r[2], qty:r[3], unit:r[4], w:r[5], it:r[6], prices:r[7], cat:r[8], size:r[9], yl:isYellow(r), key:norm(r[1] + ' ' + r[2]) });
-  for (const s of ST) { const m = new Map(); for (const p of (D.promos[s.key] || [])) for (const c of p.i) { if (!m.has(c)) m.set(c, []); m.get(c).push(p); } PI[s.key] = m; }
+  for (const s of [...ST, ...SO]) { const m = new Map(); for (const p of (D.promos[s.key] || [])) for (const c of p.i) { if (!m.has(c)) m.set(c, []); m.get(c).push(p); }
+    for (const [v, by] of Object.entries(D.alias || {})) if (m.has(by[s.key])) m.set(v, m.get(by[s.key]));  // מוצר כללי מקבל את המבצעים של המוצר האמיתי בסניף
+    PI[s.key] = m; }
   const fmt = ts => ts ? `${ts.slice(6,8)}/${ts.slice(4,6)}` : '';
   $('chips').innerHTML = D.stores.map(s => s.ok
     ? `<span class="chip">${esc(s.name)} · ${esc(s.items)} מוצרים · ${esc(s.promos)} מבצעים · קובץ מ-${esc(fmt(s.files?.PriceFull?.ts))}</span>`
@@ -283,7 +300,7 @@ function load(data) {
   $('sub').textContent = `עודכן ${new Date(D.generated).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })} · ${D.products.length.toLocaleString('he-IL')} מוצרים`;
   $('foot').innerHTML = 'מקור: קבצי שקיפות המחירים שהרשתות מפרסמות לפי חוק. מחיר המבצע מחושב בקירוב: מבצע "X ב-Y" מחושב כאילו קונים רק את המוצר הזה, גם כשאפשר לערבב מוצרים; מבצעים עם סכום קנייה מינימלי, קנה-קבל, מוצר מתנה וקופונים אישיים לא נכללים בחישוב הסל. כדאי לבדוק בקופה. הקטגוריות נקבעות אוטומטית לפי שם המוצר ועלולות לטעות. תמונות: ' + 'רמי לוי ו-' + '<a href="https://world.openfoodfacts.org" rel="noreferrer" target="_blank">Open Food Facts</a>, ברישיון CC BY-SA.' + (D.public ? ' <a href="https://github.com/oados112/supermarket-prices/actions/workflows/update.yml" rel="noreferrer" target="_blank">עדכון מחירים</a> (לבעל הדף).' : '');
   $('pstores').innerHTML = [['all','כל הסניפים'], ...ST.map(s => [s.key, s.name])].map(([k,n]) => `<button data-k="${esc(k)}" aria-pressed="${k===pFilter}">${esc(n)}</button>`).join('');
-  bSel = new Set([...bSel].filter(k => ST.some(s => s.key === k)));
+  bSel = new Set([...bSel].filter(k => [...ST, ...SO].some(s => s.key === k)));
   renderStorePick(); $('empty').hidden = $('lock').hidden = true; route(); renderBasket(); renderSearch();
 }
 
@@ -308,7 +325,7 @@ function tipHtml(key, code) {
     .sort((a, b) => (a.calc.text ? a.calc.lo : 1e9) - (b.calc.text ? b.calc.lo : 1e9))
     .map(({ p, calc }) => `${calc.text ? `<div>${esc(p.d)}${offerTags(p)}</div>` : offerTags(p)}${offerBody(p, calc)}${p.n > 1 && calc.text ? `<div class="muted">המבצע חל על ${p.n} מוצרים</div>` : ''}`)
     .filter(h => !seen.has(h) && seen.add(h));
-  return `<div class="st">${esc(ST.find(s => s.key === key).name)}</div>` + items.map(h => `<div class="tipitem">${h}</div>`).join('');
+  return `<div class="st">${esc([...ST, ...SO].find(s => s.key === key).name)}</div>` + items.map(h => `<div class="tipitem">${h}</div>`).join('');
 }
 let tipFor = null;
 function showTip(el) {
@@ -395,7 +412,8 @@ function renderSearch() {
 }
 
 // KSP חוסמת משיכה אוטומטית. לכן: קישור לחיפוש לפי ברקוד, ומחיר שהמשתמש רשם
-const kspOk = p => p && p.it && /^\d{8,14}$/.test(p.code) && !['dairy', 'meat', 'produce', 'bakery', 'frozen', 'tobacco'].includes(p.cat);
+const kspOk = p => p && (D.ksp?.items[p.code] || bm[p.code]?.k);  // רק מוצרים שנמצאו שם
+const kspPrice = c => bm[c]?.k || D.ksp?.items[c] || 0;
 const kspLink = c => `<a class="muted" href="https://ksp.co.il/web/cat/?search=${encodeURIComponent(c)}" target="_blank" rel="noreferrer">חיפוש ב-KSP ↗</a>`;
 // אומדן למוצר שאין בסניף: החציון בסניפים האחרים
 function estimate(c, withClub) {
@@ -403,12 +421,12 @@ function estimate(c, withClub) {
   return v.length ? (v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2) : 0;
 }
 function renderStorePick() {
-  $('bstores').innerHTML = [['all', 'כל הסניפים'], ...ST.map(s => [s.key, s.name])]
+  $('bstores').innerHTML = [['all', 'כל הסניפים'], ...[...ST, ...SO].map(s => [s.key, s.name])]
     .map(([k, n]) => `<button data-bs="${esc(k)}" aria-pressed="${k === 'all' ? !bSel.size : bSel.has(k)}">${esc(n)}</button>`).join('');
 }
 function pickStore(k) {
   if (k === 'all') bSel.clear(); else if (!bSel.delete(k)) bSel.add(k);
-  if (bSel.size === ST.length) bSel.clear();  // נבחרו כולם
+  if (bSel.size === ST.length && ST.every(s => bSel.has(s.key))) bSel.clear();  // נבחרו כולם
   store.set('pc_bstores', [...bSel]);
   document.querySelectorAll('#bstores button').forEach(b => b.setAttribute('aria-pressed', b.dataset.bs === 'all' ? !bSel.size : bSel.has(b.dataset.bs)));
   qShown = 40; hideTip(); renderBasket(); renderSearch();
@@ -416,7 +434,8 @@ function pickStore(k) {
 
 function renderBasket() {
   const all = Object.keys(basket), codes = all.filter(c => P.has(c));  // מוצר שאין היום באף סניף נשאר בסל, בלי מחיר
-  const off = Object.keys(bm).filter(c => !(bm[c].q > 0) && !bm[c].x && (bm[c].n || P.has(c)));  // פריטים קבועים שלא בקנייה הזו
+  // באפור: הרשימה הקבועה, מה שנשמר לפעם הבאה, ומה שהורד מהקנייה הזו
+  const off = [...new Set([...STAPLE.keys(), ...Object.keys(bm)])].filter(c => !basket[c] && !bm[c]?.x && (STAPLE.has(c) ? P.has(c) : bm[c]?.n || P.has(c)));
   const focus = document.activeElement?.id;
   $('clear').hidden = !all.length;
   $('bempty').hidden = all.length + off.length > 0; $('bsum').hidden = !codes.length; $('navsum').hidden = !codes.length;
@@ -424,19 +443,21 @@ function renderBasket() {
   const rank = c => basket[c] ? (bm[c]?.g ? 1 : 0) : 2;
   const line = c => {
     const p = P.get(c), m = bm[c] || {}, id = esc(c);
-    if (!basket[c]) return `<div class="bitem off"><button class="offb" id="bo-${id}" data-on="${id}" aria-label="להחזיר לרשימה: ${esc(nameOf(c))}">${p ? pic(c) : '<span class="pic"></span>'}<span class="nm">${esc(nameOf(c))}</span></button><button class="rmb" data-rm="${id}" aria-label="למחוק מהרשימה: ${esc(nameOf(c))}">✕</button></div>`;
+    if (!basket[c]) return `<span class="offc"><button class="offb" id="bo-${id}" data-on="${id}" aria-label="להוסיף לסל: ${esc(nameOf(c))}"><i>${STAPLE.get(c)?.i || ICON[catOf(c)] || '🛒'}</i>${esc(STAPLE.get(c)?.n || nameOf(c))}</button><button class="rmb" data-rm="${id}" aria-label="למחוק מהרשימה: ${esc(nameOf(c))}">✕</button></span>`;
     return `<div class="bitem${m.g ? ' got' : ''}"><button class="chk" id="bc-${id}" data-got="${id}" aria-pressed="${!!m.g}" aria-label="נלקח: ${esc(nameOf(c))}">✓</button>
     ${p ? pic(c) : '<span class="pic"></span>'}<div><div class="nm">${esc(nameOf(c))}</div>
       <div class="muted">${m.g ? 'בעגלה' + (m.by ? ' · ' + esc(m.by) : '') : p ? esc(c) + (p.w ? ' · כמות בק"ג' : '') : 'אין כרגע מחיר באף סניף'}</div>
       <div class="row"><div class="qty"><button data-dec="${id}" aria-label="פחות">−</button><input type="number" min="0" step="${p?.w ? '0.1' : '1'}" value="${esc(basket[c])}" data-q="${id}" id="bq-${id}" aria-label="כמות"><button data-inc="${id}" aria-label="יותר">+</button></div>
-      ${kspOk(p) ? `<button class="ksp" id="bk-${id}" data-ksp="${id}">${m.k ? `KSP ${money(m.k)}` : 'מחיר KSP'}</button>${kspLink(c)}` : ''}</div></div></div>`;
+      ${kspOk(p) ? `<button class="ksp" id="bk-${id}" data-ksp="${id}">KSP ${money(kspPrice(c))}</button>${kspLink(c)}` : ''}
+      ${STAPLE.has(c) ? '' : `<button class="ksp${m.f ? ' on' : ''}" id="bf-${id}" data-fix="${id}" aria-pressed="${!!m.f}">${m.f ? '★ נשמר לפעם הבאה' : '☆ שמור לפעם הבאה'}</button>`}<button class="ksp" data-offb="${id}" aria-label="להוריד מהסל: ${esc(nameOf(c))}">הורדה מהסל</button></div></div></div>`;
   };
   const cats = {}; for (const c of [...all, ...off]) (cats[catOf(c)] ??= []).push(c);
-  $('blist').innerHTML = Object.keys(D.categories).filter(k => cats[k]).map(k => `<h3 class="bgrp">${esc(D.categories[k])}</h3>` + cats[k].sort((a, b) => rank(a) - rank(b)).map(line).join('')).join('');
+  $('blist').innerHTML = Object.keys(D.categories).filter(k => cats[k]).map(k => `<h3 class="bgrp">${esc(D.categories[k])}</h3>` + cats[k].filter(c => basket[c]).sort((a, b) => rank(a) - rank(b)).map(line).join('')
+    + (cats[k].some(c => !basket[c]) ? `<div class="chipsoff">${cats[k].filter(c => !basket[c]).map(line).join('')}</div>` : '')).join('');
   if (focus && $('blist').contains($(focus))) $(focus).focus({ preventScroll: true });
   if (!codes.length) return;
   const withClub = $('club').checked, cs = cmpStores();
-  const tot = cs.map(s => {
+  const calc = s => {
     let sum = 0, est = 0, common = 0, miss = [], promos = 0;
     for (const c of codes) {
       const r = costFor(c, s.key, +basket[c] || 0, withClub);
@@ -445,7 +466,10 @@ function renderBasket() {
       if (cs.every(o => P.get(c).prices[o.key] != null)) common += r.cost;
     }
     return { s, sum, est, common, miss, promos };
-  });
+  };
+  const tot = cs.map(calc), on = SO.map(calc), omax = Math.max(...on.map(t => t.sum + t.est), 1), omin = Math.min(...on.map(t => t.sum + t.est));
+  $('obars').innerHTML = on.map(t => `<div class="bar${t.sum + t.est === omin ? ' win' : ''}"><span>${esc(t.s.name)}${t.miss.length ? ` <small class="muted">(חסרים ${t.miss.length})</small>` : ''}</span><div class="t"><i style="width:${((t.sum + t.est) / omax * 100).toFixed(1)}%"></i></div><b>${t.est ? '≈ ' : ''}${money(t.sum + t.est)}</b></div>`).join('');
+  $('onote').textContent = 'לפני דמי משלוח.' + (on.some(t => t.est) ? ' ≈ כולל אומדן למוצרים שחסרים באתר.' : '') + ' רמי לוי לא מפרסמים קובץ מחירים לאתר, והסכום שלהם יופיע בעגלה שם.';
   const allCommon = codes.filter(c => cs.every(o => P.get(c).prices[o.key] != null)).length;
   const full = tot.filter(t => !t.miss.length);
   const pool = full.length ? full : tot;
@@ -459,10 +483,10 @@ function renderBasket() {
     ? `חוסך ${money(save)} לעומת היקר מבין הסניפים שיש בהם את כל הסל.${win.promos ? ` כולל ${win.promos} מבצעים.` : ''}`
     : `אין סניף שיש בו את כל המוצרים, אז ההשוואה היא על ${allCommon} מוצרים שיש בכולם.`;
   $('navsum').innerHTML = `<b>${win.est ? '≈ ' : ''}${money(win.sum + win.est)}</b>${esc(win.s.name)}`;
-  const ks = codes.filter(c => bm[c]?.k && kspOk(P.get(c))).map(c => ({ c, d: (costFor(c, win.s.key, +basket[c], withClub)?.cost ?? estimate(c, withClub)) - bm[c].k * basket[c] }));
+  const ks = codes.filter(c => kspOk(P.get(c))).map(c => ({ c, d: (costFor(c, win.s.key, +basket[c], withClub)?.cost ?? estimate(c, withClub)) - kspPrice(c) * basket[c] }));
   const low = ks.filter(x => x.d > 0.005);
   for (const x of low) $('bk-' + x.c)?.classList.add('low');
-  $('kspsum').textContent = !ks.length ? '' : low.length ? `זול יותר ב-KSP לעומת ${win.s.name}: ${low.map(x => `${P.get(x.c).name} (${money(x.d)})`).join(', ')}. סך הכול ${money(low.reduce((a, x) => a + x.d, 0))}, לפני משלוח.` : `המוצרים שרשמת להם מחיר KSP לא זולים שם יותר מאשר ב${win.s.name}.`;
+  $('kspsum').textContent = !ks.length ? '' : low.length ? `זול יותר ב-KSP לעומת ${win.s.name}: ${low.map(x => `${P.get(x.c).name} (${money(x.d)})`).join(', ')}. סך הכול ${money(low.reduce((a, x) => a + x.d, 0))}, לפני משלוח. מחירי KSP נבדקו ב-${(D.ksp?.date || '').split('-').reverse().join('/')}, ואפשר לעדכן בלחיצה על המחיר.` : '';
   const max = Math.max(...tot.map(t => t[metric]), 1);
   $('bars').innerHTML = tot.map(t => `<div class="bar${t === win ? ' win' : ''}"><span>${esc(t.s.name)}${t.miss.length && metric === 'sum' ? ` <small class="muted">(חסרים ${t.miss.length})</small>` : ''}</span><div class="t"><i style="width:${(t[metric] / max * 100).toFixed(1)}%"></i></div><b>${money(t[metric])}</b></div>`).join('');
   const m = tot.filter(t => t.miss.length).map(t => `${t.s.name}: חסרים ${t.miss.length} (${t.miss.slice(0,3).join(', ')}${t.miss.length > 3 ? '…' : ''})`);
@@ -558,7 +582,7 @@ let bm = store.get('pc_bmeta_v1') || {}, syncT = 0, syncing = null, again = fals
 for (const c in basket) if (!bm[c]) bm[c] = { q: basket[c], t: 1 };  // סל מלפני הסנכרון
 const token = () => store.get('pc_ghtoken') || '';
 const say = m => { $('syncmsg').textContent = m; };
-// q כמות (0 = אפור), l הכמות האחרונה, g נלקח, by מי לקח, x נמחק מהרשימה, k מחיר KSP
+// f נשמר לפעם הבאה, q כמות (0 = אפור), l הכמות האחרונה, g נלקח, by מי לקח, x נמחק מהרשימה, k מחיר KSP
 function touch(c, v) { const m = bm[c] || {}; bm[c] = { ...m, ...v, t: Math.max(Date.now(), (m.t || 0) + 1), n: P.get(c)?.name || m.n || '' }; }
 function saveLocal() {
   const old = basket; basket = {};
@@ -575,7 +599,7 @@ function merge(items) {
   for (const [c, r] of Object.entries(items || {})) {
     if (!/^\d{1,20}$/.test(c) || !(r?.q >= 0) || !(r.t > 0)) continue;
     if (bm[c] && r.t <= bm[c].t) continue;
-    bm[c] = { q: +r.q, t: +r.t, n: String(r.n || ''), l: +r.l || 0, g: r.g ? 1 : 0, by: String(r.by || '').slice(0, 20), x: r.x ? 1 : 0, k: +r.k || 0 };
+    bm[c] = { q: +r.q, t: +r.t, n: String(r.n || ''), l: +r.l || 0, g: r.g ? 1 : 0, by: String(r.by || '').slice(0, 20), x: r.x ? 1 : 0, k: +r.k || 0, f: r.f ? 1 : 0 };
     here = true;
   }
   for (const c in bm) if (!items?.[c] || bm[c].t > items[c].t) up = true;
@@ -649,12 +673,47 @@ $('psort').addEventListener('change', renderPromos);
 $('pclub').addEventListener('change', renderPromos);
 $('pmore').addEventListener('click', () => { pShown += 60; renderPromos(); });
 $('clear').addEventListener('click', () => {
-  if (!confirm('לנקות את העגלה' + (token() ? ' בכל המכשירים' : '') + '? הפריטים יחזרו לאפור ולא יימחקו.')) return;
-  for (const c in basket) touch(c, { q: 0, g: 0, by: '' });
+  if (!confirm('לנקות את העגלה' + (token() ? ' בכל המכשירים' : '') + '? מה ששמרת לפעם הבאה והרשימה הקבועה יחזרו לאפור, והשאר יירדו מהרשימה.')) return;
+  for (const c in bm) if (basket[c] || !bm[c].x) { if (STAPLE.has(c) || bm[c].f) { if (basket[c]) touch(c, { q: 0, g: 0, by: '' }); } else touch(c, { q: 0, g: 0, by: '', x: 1 }); }
   changed();
 });
 $('syncform').addEventListener('submit', e => { e.preventDefault(); const t = $('synctok').value.trim(); if (!t) return;
   $('synctok').value = ''; store.set('pc_ghtoken', t); syncUI(); say('מתחבר…'); sync(); });
+// ---- מילוי עגלה ברמי לוי: הסימנייה רצה באתר שלהם, בלחיצה של המשתמש, ומוסיפה לעגלה שלו. היא לא משלמת ולא מזמינה ----
+const FILL = async () => {
+  const s = window.$nuxt && window.$nuxt.$store, m = location.hash.match(/pc=([^&]+)/);
+  if (!/(^|\.)rami-levy\.co\.il$/.test(location.hostname) || !s || !m) return alert('קודם לוחצים "שליחת הסל לרמי לוי אונליין" בדף המחירים, ואז על הסימנייה בלשונית שנפתחה.');
+  const list = JSON.parse(decodeURIComponent(m[1])), no = [], el = document.body.appendChild(document.createElement('div')); let n = 0;
+  el.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483647;background:#00a862;color:#fff;padding:16px;font:18px Arial;text-align:center;direction:rtl';
+  for (const [codes, q, name] of list) {
+    el.textContent = 'ממלא את העגלה: ' + (n + no.length + 1) + ' מתוך ' + list.length;
+    try {
+      let p;
+      for (const c of codes) {
+        const r = await fetch('/api/catalog', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: c, store: String(s.state.cart.storeId || 331) }) });
+        p = ((await r.json()).data || []).find(x => String(x.barcode) === c);
+        if (p) break;
+        await new Promise(r => setTimeout(r, 400));
+      }
+      if (p) { s.commit('cart/updateItem', { ...p, amount: q }); n++; } else no.push(name);
+    } catch (e) { no.push(name); }
+    await new Promise(r => setTimeout(r, 700));
+  }
+  el.remove(); alert('נכנסו לעגלה ' + n + ' מתוך ' + list.length + ' מוצרים.' + (no.length ? '\nלא נמצאו באתר: ' + no.join(', ') : '') + '\nכדאי לבדוק את העגלה לפני התשלום.');
+};
+// למוצר כללי: באתר שלהם 7290000000100 הוא 100, ואם הקוד של רמי לוי לא קיים שם מנסים ברקודים של אותו מוצר מרשתות אחרות
+function rlCodes(c) {
+  const a = D.alias?.[c]; if (!a) return [c];
+  const r = a.ramilevy; return [...new Set([...(r ? [r.replace(/^72900+/, ''), r] : []), ...Object.values(a).filter(x => /^\d{12,14}$/.test(x) && !/^72900000/.test(x))])].slice(0, 5);
+}
+const FILLCODE = 'javascript:' + encodeURIComponent('(' + FILL + ')()');
+$('bmk').href = FILLCODE;
+$('bmkcopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(FILLCODE); $('bmkcopy').textContent = 'הועתק ✓'; } catch { prompt('העתק את הקוד:', FILLCODE); } });
+$('rlgo').addEventListener('click', () => {
+  const l = Object.keys(basket).filter(c => P.has(c)).map(c => [rlCodes(c), basket[c], P.get(c).name]);
+  open('https://www.rami-levy.co.il/he#pc=' + encodeURIComponent(JSON.stringify(l)), '_blank', 'noopener');
+});
+$('olinks').innerHTML = [['שופרסל', 'https://www.shufersal.co.il/online/he/'], ['קרפור', 'https://www.carrefour.co.il/'], ['ויקטורי', 'https://www.victoryonline.co.il/']].map(([n, u]) => `<a class="muted" href="${u}" target="_blank" rel="noreferrer">${n} ↗</a>`).join('');
 $('syncnow').addEventListener('click', () => { say('מסנכרן…'); sync(); });
 $('syncoff').addEventListener('click', () => { clearTimeout(syncT); try { localStorage.removeItem('pc_ghtoken'); } catch {} syncUI(); });
 document.addEventListener('visibilitychange', () => sync());  // גם כשחוזרים לדף וגם כשיוצאים ממנו
@@ -671,9 +730,11 @@ document.addEventListener('click', e => {
   if (b.dataset.add) setQty(b.dataset.add, (basket[b.dataset.add] || 0) + (P.get(b.dataset.add).w ? 1 : 1));
   if (b.dataset.inc) setQty(b.dataset.inc, (+basket[b.dataset.inc] || 0) + 1);
   if (b.dataset.rm) { touch(b.dataset.rm, { q: 0, g: 0, x: 1 }); changed(); }
+  if (b.dataset.offb) setQty(b.dataset.offb, 0);
+  if (b.dataset.fix) { touch(b.dataset.fix, { f: bm[b.dataset.fix]?.f ? 0 : 1 }); changed(); }
   if (b.dataset.on) setQty(b.dataset.on, bm[b.dataset.on]?.l || 1);
   if (b.dataset.got) { const c = b.dataset.got, g = bm[c]?.g ? 0 : 1; touch(c, { g, by: g ? store.get('pc_me') || '' : '' }); changed(); }
-  if (b.dataset.ksp) { const c = b.dataset.ksp, v = prompt(`כמה עולה ב-KSP ליחידה אחת?\n${P.get(c).name}\n(ריק = למחוק)`, bm[c]?.k || '');
+  if (b.dataset.ksp) { const c = b.dataset.ksp, v = prompt(`כמה עולה ב-KSP ליחידה אחת?\n${P.get(c).name}\n(ריק = למחוק)`, kspPrice(c) || '');
     if (v !== null) { const k = +v.replace(/[₪\s]/g, '').replace(',', '.'); if (k >= 0 && k < 1e5) { touch(c, { k: Math.round(k * 100) / 100 }); changed(); } } }
   if (b.dataset.dec) setQty(b.dataset.dec, (+basket[b.dataset.dec] || 0) - 1);
   if (b.dataset.k) { pFilter = b.dataset.k; store.set('pc_pfilter', pFilter); pShown = 60; document.querySelectorAll('#pstores button').forEach(x => x.setAttribute('aria-pressed', x === b)); renderPromos(); }
