@@ -37,6 +37,7 @@ button.pri{background:var(--sig);border-color:var(--sig);color:#fff}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .muted{color:var(--mute);font-size:14px}
 .res{list-style:none;margin:12px 0 0;padding:0}
+#gotlist{background:var(--mist);margin:12px 0;padding:12px;font-size:15px}#gotlist .row{margin-top:10px}
 #appbox{border-top:1px solid var(--line);margin-top:14px;padding-top:4px}#appbox summary{cursor:pointer;font-weight:600;padding:10px 0}
 #fresh:empty{display:none}#fresh{position:fixed;z-index:8;bottom:calc(16px + env(safe-area-inset-bottom));inset-inline:0;margin:auto;width:max-content;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--sig);border-radius:14px;padding:8px 14px;box-shadow:0 8px 28px rgba(0,0,0,.22);font-weight:600}
 @media(max-width:860px){#fresh{bottom:calc(78px + env(safe-area-inset-bottom))}}
@@ -180,6 +181,7 @@ body[data-v=basket] #wherecol,body[data-v=where] #listcol{display:none}
         <div class="row" style="justify-content:center;margin-top:14px"><button id="qmore" hidden>הצג עוד</button></div>
         <p class="muted" id="reshint">הקלד לפחות 2 אותיות.</p>
       </div>
+      <div id="gotlist" class="offer" role="status" hidden></div>
       <div id="bempty" class="muted">הרשימה ריקה. חפש מוצר למעלה כדי להוסיף.</div>
       <div id="blist"></div>
       <div class="row" style="margin-top:10px"><button id="clear" hidden>נקה עגלה</button></div>
@@ -611,6 +613,7 @@ function renderBasket() {
   const order = Object.keys(D.categories), byCat = l => [...l].sort((a, b) => order.indexOf(catOf(a)) - order.indexOf(catOf(b)));
   const cats = {}; for (const c of off) (cats[catOf(c)] ??= []).push(c);
   $('blist').innerHTML = byCat(all).sort((a, b) => rank(a) - rank(b)).map(line).join('')
+    + (all.length ? '<div class="row" style="margin-top:12px"><a class="lnk" id="wa" href="https://wa.me/" target="_blank" rel="noreferrer">שליחת הרשימה בוואטסאפ</a></div>' : '')
     + (off.length ? `<h2 class="usual">קונים בדרך כלל</h2><p class="muted" style="margin:0">לחיצה מוסיפה לרשימה</p>` + order.filter(k => cats[k]).map(k => `<h3 class="bgrp">${esc(D.categories[k])}</h3><div class="chipsoff">${cats[k].map(line).join('')}</div>`).join('') : '');
   if (focus && $('blist').contains($(focus))) $(focus).focus({ preventScroll: true });
   $('wempty').hidden = !!codes.length; $('hsum').hidden = !codes.length;
@@ -728,9 +731,39 @@ function renderPromos() {
   $('pmore').hidden = list.length <= pShown;
 }
 
+// ---- שליחת הרשימה בוואטסאפ: טקסט שאפשר לקרוא גם בלי האתר, וקישור שמוסיף אותה לרשימה של מי שקיבל ----
+const SITE = LOCKED ? location.origin + location.pathname : 'https://oados112.github.io/supermarket-prices/';
+function shareText() {
+  const all = Object.keys(basket), left = all.filter(c => !bm[c]?.g), list = left.length ? left : all;  // מה שכבר נלקח לא נשלח
+  const order = Object.keys(D.categories), at = c => order.indexOf(P.get(c)?.cat || 'other'), known = list.filter(c => P.has(c));
+  return `רשימת קניות (${list.length})\n` + [...list].sort((a, b) => at(a) - at(b)).map(c => { const w = P.get(c)?.w, q = num(+basket[c]);
+    return `• ${STAPLE.get(c)?.n || P.get(c)?.name || bm[c]?.n || c}${w ? ` ${q} ק"ג` : q > 1 ? ` × ${q}` : ''}`; }).join('\n')
+    + (known.length ? `\n\nלהוספה לרשימה באתר:\n${SITE}#list=${known.map(c => c + '-' + num(+basket[c])).join(',')}` : '');
+}
+// רשימה שהגיעה בקישור. שום דבר לא נוסף לפני לחיצה
+let incoming = null;
+function readList() {
+  const m = location.hash.match(/^#list=([\d.,-]+)$/); if (!m || !D) return;
+  const items = new Map(); let lost = 0;
+  for (const x of m[1].split(',').slice(0, 300)) {
+    const [, code, q] = x.match(/^(\d{1,14})-(\d{1,3}(?:\.\d+)?)$/) || []; if (!code || !(+q > 0)) continue;
+    const c = D.hide?.[code] || code; if (P.has(c)) items.set(c, +q); else lost++;
+  }
+  history.replaceState(null, '', '#basket');
+  if (!items.size) return;
+  incoming = items;
+  $('gotlist').innerHTML = `<b>קיבלת רשימה עם ${items.size === 1 ? 'מוצר אחד' : items.size + ' מוצרים'}</b><div class="muted">${[...items].map(([c, q]) => esc(STAPLE.get(c)?.n || P.get(c).name) + (P.get(c).w ? ` ${num(q)} ק"ג` : q > 1 ? ` × ${num(q)}` : '')).join(', ')}${lost ? `<br>${lost === 1 ? "מוצר אחד בלי מחיר כרגע לא יתווסף." : lost + " מוצרים בלי מחיר כרגע לא יתווספו."}` : ''}</div>
+    <div class="row"><button class="pri" data-take="1">להוסיף לרשימה שלי</button><button data-take="0">לא עכשיו</button></div>`;
+  $('gotlist').hidden = false;
+}
+function takeList(yes) {  // מוצר שכבר ברשימה: נשארת הכמות הגדולה, בלי לחבר
+  if (yes && incoming) { for (const [c, n] of incoming) { const q = Math.max(+basket[c] || 0, Math.round(n * 10) / 10); if (q > 0) touch(c, { q, l: q, x: 0, g: 0, by: '' }); } changed(); }
+  incoming = null; $('gotlist').hidden = true;
+}
+
 let lastView = '';
 function route() {
-  hideTip();
+  hideTip(); readList();
   const v = ['promos', 'where', 'shop'].find(x => location.hash === '#' + x) || 'basket';
   $('nav').hidden = !D;
   if (!D) { $('lock').hidden = !LOCKED; $('empty').hidden = !!LOCKED; $('v-basket').hidden = $('v-promos').hidden = $('v-shop').hidden = true; return; }
@@ -869,6 +902,7 @@ $('clear').addEventListener('click', () => {
   changed();
 });
 // סוף קנייה: מה שנלקח חוזר לאפור או יורד, ומה שלא נלקח נשאר לפעם הבאה
+document.addEventListener('click', e => { const a = e.target.closest('#wa'); if (a) a.href = 'https://wa.me/?text=' + encodeURIComponent(shareText()); }, true);
 $('done').addEventListener('click', () => {
   const got = Object.keys(basket).filter(c => bm[c]?.g), left = Object.keys(basket).length - got.length;
   if (!confirm(`לסיים את הקנייה? ${got.length} שנלקחו יירדו מהרשימה${left ? `, ו-${left} שלא נלקחו יישארו` : ''}.`)) return;
@@ -1016,6 +1050,7 @@ document.addEventListener('click', e => {
   if (b.dataset.inc) setQty(b.dataset.inc, (+basket[b.dataset.inc] || 0) + 1);
   if (b.dataset.rm) { touch(b.dataset.rm, { q: 0, g: 0, x: 1 }); changed(); }
   if (b.dataset.offb) setQty(b.dataset.offb, 0);
+  if (b.dataset.take) takeList(b.dataset.take === '1');
   if (b.dataset.reload) location.reload();
   if (b.dataset.open) { openItem = openItem === b.dataset.open ? null : b.dataset.open; altOpen = null; renderBasket(); }
   if (b.dataset.alt) { altOpen = altOpen === b.dataset.alt ? null : b.dataset.alt; renderBasket(); }
