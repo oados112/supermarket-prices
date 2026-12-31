@@ -121,7 +121,6 @@ STORES = [
     },
     {
         "key": "keshet",
-        "coupons": False,  # קופוני צ'יפר לא זמינים לנו, והמחיר שלהם רק מבלבל
         "name": "קשת טעמים גבעת ברנר",
         "engine": "cerberus",
         "chain_id": "7290785400000",
@@ -755,11 +754,11 @@ def build(results: dict, today: str) -> dict:
             for c in p["i"]:
                 descs.setdefault(c, set()).add(re.sub(r"\s+", " ", re.sub(r"\sציפר.*", "", p["d"])).strip())
     # רק אחרי השמות: תיאור הקופון עוזר להשלים שם מוצר שנחתך
-    for cfg in STORES:
-        if not cfg.get("coupons", True) and cfg["key"] in promos_out:
-            kept = [p for p in promos_out[cfg["key"]] if not p["k"]]
-            promos_out[cfg["key"]] = kept
-            next(m for m in meta_stores if m["key"] == cfg["key"])["promos"] = len(kept)
+    # קופונים לא מוצגים: הם אישיים או דורשים שובר, והמחיר שלהם מבלבל. נשארים רק קופוני אפליקציית קרפור
+    for m in meta_stores:
+        if m["key"] in promos_out:
+            promos_out[m["key"]] = [p for p in promos_out[m["key"]] if not p["k"] or p["d"].startswith("אפליקציה")]
+            m["promos"] = len(promos_out[m["key"]])
     for c, v in products.items():
         v["n"] = full_name(v["n"], descs.get(c, set()))
     cats = {c: categories.category(v["n"].replace("קנה סוכר", "קנה")) for c, v in products.items()}
