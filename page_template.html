@@ -37,6 +37,8 @@ button.pri{background:var(--sig);border-color:var(--sig);color:#fff}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .muted{color:var(--mute);font-size:14px}
 .res{list-style:none;margin:12px 0 0;padding:0}
+#deals{margin:12px 0 4px;border:1px solid var(--sig);border-radius:12px;padding:0 12px}#deals summary{cursor:pointer;padding:11px 0;font-weight:700;color:var(--sig)}
+.deal{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.4}.deal .pic{width:40px;height:40px;font-size:20px;border-radius:8px}.deal b{font-size:16px}.deal .yes{color:var(--sig);font-weight:600}.deal .muted{font-size:13px}.deal .ksp{min-height:40px;padding:0 10px;font-size:14px}
 #gotlist{background:var(--mist);margin:12px 0;padding:12px;font-size:15px}#gotlist .row{margin-top:10px}
 #appbox{border-top:1px solid var(--line);margin-top:14px;padding-top:4px}#appbox summary{cursor:pointer;font-weight:600;padding:10px 0}
 #fresh:empty{display:none}#fresh{position:fixed;z-index:8;bottom:calc(16px + env(safe-area-inset-bottom));inset-inline:0;margin:auto;width:max-content;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--sig);border-radius:14px;padding:8px 14px;box-shadow:0 8px 28px rgba(0,0,0,.22);font-weight:600}
@@ -181,6 +183,7 @@ body[data-v=basket] #wherecol,body[data-v=where] #listcol{display:none}
         <div class="row" style="justify-content:center;margin-top:14px"><button id="qmore" hidden>הצג עוד</button></div>
         <p class="muted" id="reshint">הקלד לפחות 2 אותיות.</p>
       </div>
+      <details id="deals" hidden><summary id="dealsum"></summary><div id="deallist"></div></details>
       <div id="gotlist" class="offer" role="status" hidden></div>
       <div id="bempty" class="muted">הרשימה ריקה. חפש מוצר למעלה כדי להוסיף.</div>
       <div id="blist"></div>
@@ -547,6 +550,32 @@ function offerMain(c, store, cs, withClub) {
   return out(`${head}<div>${sets ? `${rest} מעבר למבצע.` : `יש לך ${num(qty)}, חסר ${need} למבצע.`} עכשיו ${money(now)}. <span class="row">${btn(qty + need, `להוסיף ${need}, יחד ${money(then)}`)}${drop}</span></div>`, `עוד ${need} למבצע`);
 }
 
+// מבצעים על המוצרים שלי: הרשימה הקבועה, מה שנשמר ומה שברשימה עכשיו. נחשב רק מבצע שיוצא
+// זול לפחות ב-10% מהמחיר הרגיל הזול ביותר בסניפים שמשווים, כדי שלא יוצג "מבצע" יקר ממחיר רגיל במקום אחר
+function myDeals() {
+  const withClub = $('club').checked, cs = cmpStores(), out = [];
+  for (const c of new Set([...STAPLE.keys(), ...Object.keys(bm).filter(c => bm[c].f), ...Object.keys(basket)])) {
+    if (!P.has(c) || (bm[c]?.x && !basket[c])) continue;
+    const base = Math.min(...cs.map(s => P.get(c).prices[s.key]).filter(x => x != null));
+    const offers = cs.flatMap(s => storeOffers(c, s, withClub)).filter(o => o.ok).sort((a, b) => a.u - b.u || a.r.qty - b.r.qty), o = offers[0];
+    if (!o || !(o.u <= base * 0.9)) continue;
+    const same = offers.filter(x => Math.abs(x.u - o.u) < 0.005 && x.r.qty === o.r.qty && (x.r.min || 0) === (o.r.min || 0));
+    out.push({ c, o, base, off: 1 - o.u / base, names: [...new Set(same.map(x => x.s.name))] });
+  }
+  return out.sort((a, b) => b.off - a.off);
+}
+function renderDeals() {
+  const list = myDeals(), focus = document.activeElement?.id;
+  $('deals').hidden = !list.length;
+  $('dealsum').textContent = list.length === 1 ? 'מוצר אחד שלך במבצע השבוע' : `${list.length} מהמוצרים שלך במבצע השבוע`;
+  $('deallist').innerHTML = list.map(({ c, o, base, off, names }) => {
+    const kg = P.get(c).w, need = kg ? Math.max(1, Math.ceil((o.r.min || 0) * 10) / 10) : o.r.qty, have = +basket[c] || 0, id = esc(c);
+    return `<div class="deal">${pic(c)}<div><b>${esc(STAPLE.get(c)?.n || P.get(c).name)}</b> <span class="yes">${Math.round(off * 100)}% פחות</span><div>${offerWhat(o)}${o.p.e ? ` · עד ${esc(dm(o.p.e))}` : ''}</div><div class="muted">${esc(names.join(', '))} · ${kg ? '' : o.r.qty > 1 ? `יוצא ${money(o.u)} ליחידה, ` : ''}מחיר רגיל מ-${money(base)}</div></div>${have >= need ? '<span class="yes">ברשימה ✓</span>'
+      : `<button class="ksp" id="dl-${id}" data-setq="${id}|${num(need)}" aria-label="להוסיף לרשימה: ${esc(P.get(c).name)}">${have ? `להשלים ל-${num(need)}` : need > 1 || kg ? `+ ${num(need)}${kg ? ' ק"ג' : ''}` : '+ הוספה'}</button>`}</div>`;
+  }).join('') + '<p class="muted">האחוז הוא לעומת המחיר הרגיל הזול ביותר בסניפים שבחרת להשוות.</p>';
+  if (focus?.startsWith('dl-')) $(focus)?.focus({ preventScroll: true });
+}
+
 // חלופות: מוצרים מאותו סוג (data.kinds) שנמכרים בסניפים שמשווים, מהזול ליקר לפי מחיר ליחידה או ל-100 גרם
 let altOpen = null;
 const altsOf = c => { const k = D.kinds?.[c]; return k ? (KIND.get(k) || []).filter(x => x !== c && !basket[x] && cmpStores().some(s => P.get(x).prices[s.key] != null)) : []; };
@@ -589,6 +618,7 @@ function renderShop() {
 }
 
 function renderBasket() {
+  renderDeals();
   const all = Object.keys(basket), codes = all.filter(c => P.has(c));  // מוצר שאין היום באף סניף נשאר בסל, בלי מחיר
   // באפור: הרשימה הקבועה, מה שנשמר לפעם הבאה, ומה שהורד מהקנייה הזו
   const off = [...new Set([...STAPLE.keys(), ...Object.keys(bm)])].filter(c => !basket[c] && !bm[c]?.x && (STAPLE.has(c) ? P.has(c) : bm[c]?.n || P.has(c)));
